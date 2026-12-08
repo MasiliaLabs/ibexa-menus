@@ -1,0 +1,5 @@
+parameters:
+    # The types of menu a site offers: identifier => translation key (domain masilia_ibexa_menus) or label.
+    masilia_ibexa_menus.default.menu_types: []
+    # How long a built menu stays in the cache, in seconds. Ibexa invalidates it earlier when a content of the menu changes.
+    masilia_ibexa_menus.default.cache_ttl: 86400

@@ -1,0 +1,108 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+        public: false
+
+    # The menus are kept in the cache pool of Ibexa, with its tags, so that what Ibexa invalidates invalidates the menu too.
+    Masilia\IbexaMenus\Cache\IbexaMenuCacheInvalidator:
+        arguments:
+            $pool: '@ibexa.cache_pool'
+    Masilia\IbexaMenus\Cache\MenuCacheInvalidator:
+        alias: Masilia\IbexaMenus\Cache\IbexaMenuCacheInvalidator
+
+    Masilia\IbexaMenus\Cache\MenuCacheTags:
+        arguments:
+            $prefix: '%ibexa.core.persistence.cache.tag_prefix%'
+            $patterns: '%ibexa.core.persistence.cache.tag_patterns%'
+
+    Masilia\IbexaMenus\Language\RepositoryLanguages: ~
+    Masilia\IbexaMenus\Language\Languages:
+        alias: Masilia\IbexaMenus\Language\RepositoryLanguages
+
+    Masilia\IbexaMenus\Persistence\DoctrineMenuRepository: ~
+    Masilia\IbexaMenus\Persistence\MenuRepository:
+        alias: Masilia\IbexaMenus\Persistence\DoctrineMenuRepository
+
+    Masilia\IbexaMenus\Persistence\DoctrineMenuService: ~
+    Masilia\Contracts\IbexaMenus\MenuService:
+        alias: Masilia\IbexaMenus\Persistence\DoctrineMenuService
+
+    # Which menus have an item of a content: the cache purges and the sync of the placements both ask (plain DBAL, no HTTP cache needed).
+    Masilia\IbexaMenus\HttpCache\DbalAffectedMenus:
+        arguments:
+            $connection: '@doctrine.dbal.default_connection'
+    Masilia\IbexaMenus\HttpCache\AffectedMenus:
+        alias: Masilia\IbexaMenus\HttpCache\DbalAffectedMenus
+
+    # A published content puts itself in the menus its field `menuitem` names; a deleted one leaves them.
+    Masilia\IbexaMenus\Placement\PlacementPlanner: ~
+    Masilia\IbexaMenus\Placement\FieldPlacements: ~
+    Masilia\IbexaMenus\Placement\PlacementSynchronizer:
+        tags:
+            - { name: monolog.logger, channel: masilia_menus }
+    Masilia\Bundle\IbexaMenus\EventListener\ContentPublishSubscriber:
+        tags:
+            - { name: monolog.logger, channel: masilia_menus }
+    Masilia\Bundle\IbexaMenus\EventListener\ContentDeleteSubscriber:
+        tags:
+            - { name: monolog.logger, channel: masilia_menus }
+
+    Masilia\IbexaMenus\Resolver\SiteAccessResolverContext: ~
+    Masilia\IbexaMenus\Resolver\ResolverContext:
+        alias: Masilia\IbexaMenus\Resolver\SiteAccessResolverContext
+
+    Masilia\IbexaMenus\Resolver\RepositoryContentLinkResolver:
+        arguments:
+            $router: '@router'
+        tags:
+            - { name: monolog.logger, channel: masilia_menus }
+    Masilia\IbexaMenus\Resolver\ContentLinkResolver:
+        alias: Masilia\IbexaMenus\Resolver\RepositoryContentLinkResolver
+
+    Masilia\IbexaMenus\Resolver\DefaultMenuResolver: ~
+
+    Masilia\IbexaMenus\Cache\MenuCache:
+        arguments:
+            $inner: '@Masilia\IbexaMenus\Resolver\DefaultMenuResolver'
+            $pool: '@ibexa.cache_pool'
+    Masilia\Contracts\IbexaMenus\MenuResolver:
+        alias: Masilia\IbexaMenus\Cache\MenuCache
+
+    Masilia\IbexaMenus\Knp\KnpMenuFactory:
+        arguments:
+            $factory: '@knp_menu.factory'
+
+    # What a document (a migration, an import file) says of a menu: remote ids in, ids out.
+    Masilia\IbexaMenus\Exchange\RepositoryContentReferences: ~
+    Masilia\IbexaMenus\Exchange\ContentReferences:
+        alias: Masilia\IbexaMenus\Exchange\RepositoryContentReferences
+    Masilia\IbexaMenus\Exchange\DocumentMapper: ~
+    Masilia\IbexaMenus\Exchange\MenuExporter: ~
+    Masilia\IbexaMenus\Exchange\MenuImporter: ~
+    Masilia\IbexaMenus\Exchange\MenuChecker: ~
+
+    Masilia\Bundle\IbexaMenus\Command\:
+        resource: '../../Command/'
+
+    Masilia\IbexaMenus\Twig\MenuExtension: ~
+    Masilia\IbexaMenus\Twig\PlacementExtension: ~
+
+    Masilia\Bundle\IbexaMenus\EventListener\CsrfTokenSubscriber: ~
+    Masilia\Bundle\IbexaMenus\EventListener\MainMenuBuilderListener: ~
+
+    Masilia\IbexaMenus\Api\TreeMapper: ~
+    Masilia\IbexaMenus\Api\RepositoryContentSummaries: ~
+    Masilia\IbexaMenus\Api\ContentSummaries:
+        alias: Masilia\IbexaMenus\Api\RepositoryContentSummaries
+    # The content tree of the menu editor (the children of a location) and which pages a menu already has.
+    Masilia\IbexaMenus\Api\RepositoryContentTree: ~
+    Masilia\IbexaMenus\Api\ContentTree:
+        alias: Masilia\IbexaMenus\Api\RepositoryContentTree
+    Masilia\IbexaMenus\Api\DbalMenuContents: ~
+    Masilia\IbexaMenus\Api\MenuContents:
+        alias: Masilia\IbexaMenus\Api\DbalMenuContents
+
+    Masilia\Bundle\IbexaMenus\Controller\:
+        resource: '../../Controller/'
+        tags: ['controller.service_arguments']

@@ -1,0 +1,637 @@
+<?xml version="1.0" encoding="utf-8"?>
+<xliff xmlns="urn:oasis:names:tc:xliff:document:1.2" version="1.2">
+  <file source-language="en" target-language="fr" datatype="plaintext" original="file.ext">
+    <body>
+      <trans-unit id="menu.menus" resname="menu.menus">
+        <source>menu.menus</source>
+        <target>Menus</target>
+        <note>key: menu.menus</note>
+      </trans-unit>
+      <trans-unit id="menus.title" resname="menus.title">
+        <source>menus.title</source>
+        <target>Menus</target>
+        <note>key: menus.title</note>
+      </trans-unit>
+      <trans-unit id="ui.loading" resname="ui.loading">
+        <source>ui.loading</source>
+        <target>Chargement des menus…</target>
+        <note>key: ui.loading</note>
+      </trans-unit>
+      <trans-unit id="ui.load_failed" resname="ui.load_failed">
+        <source>ui.load_failed</source>
+        <target>Les menus n’ont pas pu être chargés.</target>
+        <note>key: ui.load_failed</note>
+      </trans-unit>
+      <trans-unit id="ui.failed" resname="ui.failed">
+        <source>ui.failed</source>
+        <target>La requête a échoué.</target>
+        <note>key: ui.failed</note>
+      </trans-unit>
+      <trans-unit id="list.title" resname="list.title">
+        <source>list.title</source>
+        <target>Menus</target>
+        <note>key: list.title</note>
+      </trans-unit>
+      <trans-unit id="list.search" resname="list.search">
+        <source>list.search</source>
+        <target>Rechercher un menu…</target>
+        <note>key: list.search</note>
+      </trans-unit>
+      <trans-unit id="list.search.clear" resname="list.search.clear">
+        <source>list.search.clear</source>
+        <target>Effacer la recherche</target>
+        <note>key: list.search.clear</note>
+      </trans-unit>
+      <trans-unit id="list.empty" resname="list.empty">
+        <source>list.empty</source>
+        <target>Il n’y a pas encore de menu.</target>
+        <note>key: list.empty</note>
+      </trans-unit>
+      <trans-unit id="list.none_found" resname="list.none_found">
+        <source>list.none_found</source>
+        <target>Rien ne correspond.</target>
+        <note>key: list.none_found</note>
+      </trans-unit>
+      <trans-unit id="list.new" resname="list.new">
+        <source>list.new</source>
+        <target>Nouveau menu</target>
+        <note>key: list.new</note>
+      </trans-unit>
+      <trans-unit id="list.filter.type" resname="list.filter.type">
+        <source>list.filter.type</source>
+        <target>Type</target>
+        <note>key: list.filter.type</note>
+      </trans-unit>
+      <trans-unit id="list.filter.all" resname="list.filter.all">
+        <source>list.filter.all</source>
+        <target>Tous les types</target>
+        <note>key: list.filter.all</note>
+      </trans-unit>
+      <trans-unit id="column.name" resname="column.name">
+        <source>column.name</source>
+        <target>Nom</target>
+        <note>key: column.name</note>
+      </trans-unit>
+      <trans-unit id="column.type" resname="column.type">
+        <source>column.type</source>
+        <target>Type</target>
+        <note>key: column.type</note>
+      </trans-unit>
+      <trans-unit id="column.root" resname="column.root">
+        <source>column.root</source>
+        <target>Racine du site</target>
+        <note>key: column.root</note>
+      </trans-unit>
+      <trans-unit id="column.items" resname="column.items">
+        <source>column.items</source>
+        <target>Éléments</target>
+        <note>key: column.items</note>
+      </trans-unit>
+      <trans-unit id="column.actions" resname="column.actions">
+        <source>column.actions</source>
+        <target>Actions</target>
+        <note>key: column.actions</note>
+      </trans-unit>
+      <trans-unit id="root.none" resname="root.none">
+        <source>root.none</source>
+        <target>Tous les sites</target>
+        <note>key: root.none</note>
+      </trans-unit>
+      <trans-unit id="type.none" resname="type.none">
+        <source>type.none</source>
+        <target>Aucun type</target>
+        <note>key: type.none</note>
+      </trans-unit>
+      <trans-unit id="select.row" resname="select.row">
+        <source>select.row</source>
+        <target>Sélectionner « %name% »</target>
+        <note>key: select.row</note>
+      </trans-unit>
+      <trans-unit id="select.all" resname="select.all">
+        <source>select.all</source>
+        <target>Sélectionner tous les menus</target>
+        <note>key: select.all</note>
+      </trans-unit>
+      <trans-unit id="action.edit" resname="action.edit">
+        <source>action.edit</source>
+        <target>Modifier « %name% »</target>
+        <note>key: action.edit</note>
+      </trans-unit>
+      <trans-unit id="action.delete" resname="action.delete">
+        <source>action.delete</source>
+        <target>Supprimer « %name% »</target>
+        <note>key: action.delete</note>
+      </trans-unit>
+      <trans-unit id="action.delete_selected" resname="action.delete_selected">
+        <source>action.delete_selected</source>
+        <target>Supprimer la sélection</target>
+        <note>key: action.delete_selected</note>
+      </trans-unit>
+      <trans-unit id="action.cancel" resname="action.cancel">
+        <source>action.cancel</source>
+        <target>Annuler</target>
+        <note>key: action.cancel</note>
+      </trans-unit>
+      <trans-unit id="action.create" resname="action.create">
+        <source>action.create</source>
+        <target>Créer le menu</target>
+        <note>key: action.create</note>
+      </trans-unit>
+      <trans-unit id="action.confirm_delete" resname="action.confirm_delete">
+        <source>action.confirm_delete</source>
+        <target>Supprimer</target>
+        <note>key: action.confirm_delete</note>
+      </trans-unit>
+      <trans-unit id="confirm.delete.title" resname="confirm.delete.title">
+        <source>confirm.delete.title</source>
+        <target>Supprimer « %name% » ?</target>
+        <note>key: confirm.delete.title</note>
+      </trans-unit>
+      <trans-unit id="confirm.delete.title_many" resname="confirm.delete.title_many">
+        <source>confirm.delete.title_many</source>
+        <target>Supprimer %count% menus ?</target>
+        <note>key: confirm.delete.title_many</note>
+      </trans-unit>
+      <trans-unit id="confirm.delete.text" resname="confirm.delete.text">
+        <source>confirm.delete.text</source>
+        <target>Le menu et tous ses éléments sont supprimés. Les pages vers lesquelles ils pointent restent.</target>
+        <note>key: confirm.delete.text</note>
+      </trans-unit>
+      <trans-unit id="confirm.delete.text_many" resname="confirm.delete.text_many">
+        <source>confirm.delete.text_many</source>
+        <target>Les menus et tous leurs éléments sont supprimés. Les pages vers lesquelles ils pointent restent.</target>
+        <note>key: confirm.delete.text_many</note>
+      </trans-unit>
+      <trans-unit id="flash.deleted" resname="flash.deleted">
+        <source>flash.deleted</source>
+        <target>Le menu a été supprimé.</target>
+        <note>key: flash.deleted</note>
+      </trans-unit>
+      <trans-unit id="flash.deleted_many" resname="flash.deleted_many">
+        <source>flash.deleted_many</source>
+        <target>%count% menus ont été supprimés.</target>
+        <note>key: flash.deleted_many</note>
+      </trans-unit>
+      <trans-unit id="flash.created" resname="flash.created">
+        <source>flash.created</source>
+        <target>Le menu « %name% » a été créé.</target>
+        <note>key: flash.created</note>
+      </trans-unit>
+      <trans-unit id="flash.saved" resname="flash.saved">
+        <source>flash.saved</source>
+        <target>Le menu a été enregistré.</target>
+        <note>key: flash.saved</note>
+      </trans-unit>
+      <trans-unit id="create.title" resname="create.title">
+        <source>create.title</source>
+        <target>Nouveau menu</target>
+        <note>key: create.title</note>
+      </trans-unit>
+      <trans-unit id="field.name" resname="field.name">
+        <source>field.name</source>
+        <target>Nom</target>
+        <note>key: field.name</note>
+      </trans-unit>
+      <trans-unit id="field.name.hint" resname="field.name.hint">
+        <source>field.name.hint</source>
+        <target>Seuls les éditeurs le voient.</target>
+        <note>key: field.name.hint</note>
+      </trans-unit>
+      <trans-unit id="field.type" resname="field.type">
+        <source>field.type</source>
+        <target>Type</target>
+        <note>key: field.type</note>
+      </trans-unit>
+      <trans-unit id="field.type.hint" resname="field.type.hint">
+        <source>field.type.hint</source>
+        <target>À quoi le site utilise le menu : le menu principal, le pied de page…</target>
+        <note>key: field.type.hint</note>
+      </trans-unit>
+      <trans-unit id="field.root" resname="field.root">
+        <source>field.root</source>
+        <target>Racine du site</target>
+        <note>key: field.root</note>
+      </trans-unit>
+      <trans-unit id="field.root.hint" resname="field.root.hint">
+        <source>field.root.hint</source>
+        <target>Le menu s’affiche sur le site qui commence ici. Laissez vide pour tous les sites.</target>
+        <note>key: field.root.hint</note>
+      </trans-unit>
+      <trans-unit id="field.root.title" resname="field.root.title">
+        <source>field.root.title</source>
+        <target>Choisir la racine du site</target>
+        <note>key: field.root.title</note>
+      </trans-unit>
+      <trans-unit id="field.picker.choose" resname="field.picker.choose">
+        <source>field.picker.choose</source>
+        <target>Choisir</target>
+        <note>key: field.picker.choose</note>
+      </trans-unit>
+      <trans-unit id="field.picker.change" resname="field.picker.change">
+        <source>field.picker.change</source>
+        <target>Changer</target>
+        <note>key: field.picker.change</note>
+      </trans-unit>
+      <trans-unit id="field.picker.clear" resname="field.picker.clear">
+        <source>field.picker.clear</source>
+        <target>Effacer</target>
+        <note>key: field.picker.clear</note>
+      </trans-unit>
+      <trans-unit id="field.picker.empty" resname="field.picker.empty">
+        <source>field.picker.empty</source>
+        <target>Rien de choisi</target>
+        <note>key: field.picker.empty</note>
+      </trans-unit>
+      <trans-unit id="field.picker.unavailable" resname="field.picker.unavailable">
+        <source>field.picker.unavailable</source>
+        <target>Le navigateur de contenus n’est pas disponible sur cette page.</target>
+        <note>key: field.picker.unavailable</note>
+      </trans-unit>
+      <trans-unit id="editor.back" resname="editor.back">
+        <source>editor.back</source>
+        <target>Retour aux menus</target>
+        <note>key: editor.back</note>
+      </trans-unit>
+      <trans-unit id="editor.settings" resname="editor.settings">
+        <source>editor.settings</source>
+        <target>Réglages du menu</target>
+        <note>key: editor.settings</note>
+      </trans-unit>
+      <trans-unit id="editor.items" resname="editor.items">
+        <source>editor.items</source>
+        <target>Éléments</target>
+        <note>key: editor.items</note>
+      </trans-unit>
+      <trans-unit id="editor.add_link" resname="editor.add_link">
+        <source>editor.add_link</source>
+        <target>Ajouter un lien</target>
+        <note>key: editor.add_link</note>
+      </trans-unit>
+      <trans-unit id="editor.add_group" resname="editor.add_group">
+        <source>editor.add_group</source>
+        <target>Ajouter un groupe</target>
+        <note>key: editor.add_group</note>
+      </trans-unit>
+      <trans-unit id="editor.add_content" resname="editor.add_content">
+        <source>editor.add_content</source>
+        <target>Ajouter une page</target>
+        <note>key: editor.add_content</note>
+      </trans-unit>
+      <trans-unit id="editor.save" resname="editor.save">
+        <source>editor.save</source>
+        <target>Enregistrer</target>
+        <note>key: editor.save</note>
+      </trans-unit>
+      <trans-unit id="editor.discard" resname="editor.discard">
+        <source>editor.discard</source>
+        <target>Annuler les modifications</target>
+        <note>key: editor.discard</note>
+      </trans-unit>
+      <trans-unit id="editor.unsaved" resname="editor.unsaved">
+        <source>editor.unsaved</source>
+        <target>Modifications non enregistrées</target>
+        <note>key: editor.unsaved</note>
+      </trans-unit>
+      <trans-unit id="editor.empty" resname="editor.empty">
+        <source>editor.empty</source>
+        <target>Ce menu n’a pas encore d’élément : ajoutez un lien, un groupe ou une page.</target>
+        <note>key: editor.empty</note>
+      </trans-unit>
+      <trans-unit id="editor.select_hint" resname="editor.select_hint">
+        <source>editor.select_hint</source>
+        <target>Sélectionnez un élément pour le modifier.</target>
+        <note>key: editor.select_hint</note>
+      </trans-unit>
+      <trans-unit id="editor.issues" resname="editor.issues">
+        <source>editor.issues</source>
+        <target>%count% élément(s) ne peuvent pas encore être enregistrés : ils sont marqués dans l’arbre.</target>
+        <note>key: editor.issues</note>
+      </trans-unit>
+      <trans-unit id="editor.problems" resname="editor.problems">
+        <source>editor.problems</source>
+        <target>Le menu n’a pas été enregistré.</target>
+        <note>key: editor.problems</note>
+      </trans-unit>
+      <trans-unit id="editor.conflict.title" resname="editor.conflict.title">
+        <source>editor.conflict.title</source>
+        <target>Le menu a été modifié par quelqu’un d’autre.</target>
+        <note>key: editor.conflict.title</note>
+      </trans-unit>
+      <trans-unit id="editor.conflict.text" resname="editor.conflict.text">
+        <source>editor.conflict.text</source>
+        <target>Rechargez-le pour voir ses modifications. Ce que vous avez changé ici est perdu.</target>
+        <note>key: editor.conflict.text</note>
+      </trans-unit>
+      <trans-unit id="editor.conflict.reload" resname="editor.conflict.reload">
+        <source>editor.conflict.reload</source>
+        <target>Recharger le menu</target>
+        <note>key: editor.conflict.reload</note>
+      </trans-unit>
+      <trans-unit id="editor.udw.title" resname="editor.udw.title">
+        <source>editor.udw.title</source>
+        <target>Choisir une page</target>
+        <note>key: editor.udw.title</note>
+      </trans-unit>
+      <trans-unit id="tree.label" resname="tree.label">
+        <source>tree.label</source>
+        <target>Éléments du menu</target>
+        <note>key: tree.label</note>
+      </trans-unit>
+      <trans-unit id="tree.expand" resname="tree.expand">
+        <source>tree.expand</source>
+        <target>Afficher ce qui est sous « %name% »</target>
+        <note>key: tree.expand</note>
+      </trans-unit>
+      <trans-unit id="tree.collapse" resname="tree.collapse">
+        <source>tree.collapse</source>
+        <target>Masquer ce qui est sous « %name% »</target>
+        <note>key: tree.collapse</note>
+      </trans-unit>
+      <trans-unit id="tree.untitled" resname="tree.untitled">
+        <source>tree.untitled</source>
+        <target>Sans titre</target>
+        <note>key: tree.untitled</note>
+      </trans-unit>
+      <trans-unit id="row.menu" resname="row.menu">
+        <source>row.menu</source>
+        <target>Actions pour « %name% »</target>
+        <note>key: row.menu</note>
+      </trans-unit>
+      <trans-unit id="row.up" resname="row.up">
+        <source>row.up</source>
+        <target>Monter</target>
+        <note>key: row.up</note>
+      </trans-unit>
+      <trans-unit id="row.down" resname="row.down">
+        <source>row.down</source>
+        <target>Descendre</target>
+        <note>key: row.down</note>
+      </trans-unit>
+      <trans-unit id="row.indent" resname="row.indent">
+        <source>row.indent</source>
+        <target>Mettre sous l’élément du dessus</target>
+        <note>key: row.indent</note>
+      </trans-unit>
+      <trans-unit id="row.outdent" resname="row.outdent">
+        <source>row.outdent</source>
+        <target>Sortir de son parent</target>
+        <note>key: row.outdent</note>
+      </trans-unit>
+      <trans-unit id="row.add_child" resname="row.add_child">
+        <source>row.add_child</source>
+        <target>Ajouter un élément dessous</target>
+        <note>key: row.add_child</note>
+      </trans-unit>
+      <trans-unit id="row.delete" resname="row.delete">
+        <source>row.delete</source>
+        <target>Supprimer</target>
+        <note>key: row.delete</note>
+      </trans-unit>
+      <trans-unit id="kind.link" resname="kind.link">
+        <source>kind.link</source>
+        <target>Lien</target>
+        <note>key: kind.link</note>
+      </trans-unit>
+      <trans-unit id="kind.container" resname="kind.container">
+        <source>kind.container</source>
+        <target>Groupe</target>
+        <note>key: kind.container</note>
+      </trans-unit>
+      <trans-unit id="kind.content" resname="kind.content">
+        <source>kind.content</source>
+        <target>Page</target>
+        <note>key: kind.content</note>
+      </trans-unit>
+      <trans-unit id="badge.inactive" resname="badge.inactive">
+        <source>badge.inactive</source>
+        <target>Non affiché</target>
+        <note>key: badge.inactive</note>
+      </trans-unit>
+      <trans-unit id="badge.unavailable" resname="badge.unavailable">
+        <source>badge.unavailable</source>
+        <target>Indisponible</target>
+        <note>key: badge.unavailable</note>
+      </trans-unit>
+      <trans-unit id="badge.hidden" resname="badge.hidden">
+        <source>badge.hidden</source>
+        <target>Page masquée</target>
+        <note>key: badge.hidden</note>
+      </trans-unit>
+      <trans-unit id="badge.problem" resname="badge.problem">
+        <source>badge.problem</source>
+        <target>À corriger</target>
+        <note>key: badge.problem</note>
+      </trans-unit>
+      <trans-unit id="item.title" resname="item.title">
+        <source>item.title</source>
+        <target>Élément</target>
+        <note>key: item.title</note>
+      </trans-unit>
+      <trans-unit id="item.language" resname="item.language">
+        <source>item.language</source>
+        <target>Langue</target>
+        <note>key: item.language</note>
+      </trans-unit>
+      <trans-unit id="item.name" resname="item.name">
+        <source>item.name</source>
+        <target>Nom</target>
+        <note>key: item.name</note>
+      </trans-unit>
+      <trans-unit id="item.label" resname="item.label">
+        <source>item.label</source>
+        <target>Libellé</target>
+        <note>key: item.label</note>
+      </trans-unit>
+      <trans-unit id="item.label.hint" resname="item.label.hint">
+        <source>item.label.hint</source>
+        <target>Laissez vide pour utiliser le nom de la page.</target>
+        <note>key: item.label.hint</note>
+      </trans-unit>
+      <trans-unit id="item.url" resname="item.url">
+        <source>item.url</source>
+        <target>Adresse</target>
+        <note>key: item.url</note>
+      </trans-unit>
+      <trans-unit id="item.url.hint" resname="item.url.hint">
+        <source>item.url.hint</source>
+        <target>Un chemin (/a-propos), une ancre (#haut) ou une adresse complète (https://…, mailto:, tel:).</target>
+        <note>key: item.url.hint</note>
+      </trans-unit>
+      <trans-unit id="item.target" resname="item.target">
+        <source>item.target</source>
+        <target>Ouvrir dans</target>
+        <note>key: item.target</note>
+      </trans-unit>
+      <trans-unit id="item.target.same" resname="item.target.same">
+        <source>item.target.same</source>
+        <target>La même fenêtre</target>
+        <note>key: item.target.same</note>
+      </trans-unit>
+      <trans-unit id="item.target.blank" resname="item.target.blank">
+        <source>item.target.blank</source>
+        <target>Une nouvelle fenêtre</target>
+        <note>key: item.target.blank</note>
+      </trans-unit>
+      <trans-unit id="item.active" resname="item.active">
+        <source>item.active</source>
+        <target>Affiché dans le menu</target>
+        <note>key: item.active</note>
+      </trans-unit>
+      <trans-unit id="item.active.on" resname="item.active.on">
+        <source>item.active.on</source>
+        <target>Affiché</target>
+        <note>key: item.active.on</note>
+      </trans-unit>
+      <trans-unit id="item.active.off" resname="item.active.off">
+        <source>item.active.off</source>
+        <target>Non affiché</target>
+        <note>key: item.active.off</note>
+      </trans-unit>
+      <trans-unit id="item.content" resname="item.content">
+        <source>item.content</source>
+        <target>Page</target>
+        <note>key: item.content</note>
+      </trans-unit>
+      <trans-unit id="item.content.unavailable" resname="item.content.unavailable">
+        <source>item.content.unavailable</source>
+        <target>Cette page n’est pas publiée, ou vous ne pouvez pas la lire : le menu la laisse de côté.</target>
+        <note>key: item.content.unavailable</note>
+      </trans-unit>
+      <trans-unit id="item.content.hidden" resname="item.content.hidden">
+        <source>item.content.hidden</source>
+        <target>Cette page est masquée : le menu la laisse de côté.</target>
+        <note>key: item.content.hidden</note>
+      </trans-unit>
+      <trans-unit id="item.delete" resname="item.delete">
+        <source>item.delete</source>
+        <target>Supprimer l’élément</target>
+        <note>key: item.delete</note>
+      </trans-unit>
+      <trans-unit id="item.delete.title" resname="item.delete.title">
+        <source>item.delete.title</source>
+        <target>Supprimer « %name% » ?</target>
+        <note>key: item.delete.title</note>
+      </trans-unit>
+      <trans-unit id="item.delete.text" resname="item.delete.text">
+        <source>item.delete.text</source>
+        <target>Les %count% élément(s) dessous sont supprimés avec lui.</target>
+        <note>key: item.delete.text</note>
+      </trans-unit>
+      <trans-unit id="error.name_required" resname="error.name_required">
+        <source>error.name_required</source>
+        <target>Un nom est requis.</target>
+        <note>key: error.name_required</note>
+      </trans-unit>
+      <trans-unit id="error.url" resname="error.url">
+        <source>error.url</source>
+        <target>Cette adresse n’est pas autorisée : utilisez un chemin, une ancre, ou une adresse qui commence par http://, https://, mailto: ou tel:.</target>
+        <note>key: error.url</note>
+      </trans-unit>
+      <trans-unit id="error.content" resname="error.content">
+        <source>error.content</source>
+        <target>Choisissez une page.</target>
+        <note>key: error.content</note>
+      </trans-unit>
+      <trans-unit id="ids.dropdown.placeholder" resname="ids.dropdown.placeholder">
+        <source>ids.dropdown.placeholder</source>
+        <target>Sélectionner un élément</target>
+        <note>key: ids.dropdown.placeholder</note>
+      </trans-unit>
+      <trans-unit id="ids.dropdown.search.placeholder" resname="ids.dropdown.search.placeholder">
+        <source>ids.dropdown.search.placeholder</source>
+        <target>Rechercher…</target>
+        <note>key: ids.dropdown.search.placeholder</note>
+      </trans-unit>
+      <trans-unit id="ids.clear_btn.label" resname="ids.clear_btn.label">
+        <source>ids.clear_btn.label</source>
+        <target>Effacer</target>
+        <note>key: ids.clear_btn.label</note>
+      </trans-unit>
+      <trans-unit id="ibexa.expander.label.collapse" resname="ibexa.expander.label.collapse">
+        <source>ibexa.expander.label.collapse</source>
+        <target>Masquer</target>
+        <note>key: ibexa.expander.label.collapse</note>
+      </trans-unit>
+      <trans-unit id="ibexa.expander.label.expand" resname="ibexa.expander.label.expand">
+        <source>ibexa.expander.label.expand</source>
+        <target>Afficher</target>
+        <note>key: ibexa.expander.label.expand</note>
+      </trans-unit>
+      <trans-unit id="field.none_menus" resname="field.none_menus">
+        <source>field.none_menus</source>
+        <target>Il n’y a pas de menu pour le site de cette page.</target>
+        <note>key: field.none_menus</note>
+      </trans-unit>
+      <trans-unit id="field.read_only" resname="field.read_only">
+        <source>field.read_only</source>
+        <target>Les menus se règlent dans la langue principale de la page. Modifiez cette langue pour les changer.</target>
+        <note>key: field.read_only</note>
+      </trans-unit>
+      <trans-unit id="placement.none" resname="placement.none">
+        <source>placement.none</source>
+        <target>Cette page n’est dans aucun menu.</target>
+        <note>key: placement.none</note>
+      </trans-unit>
+      <trans-unit id="menu.type.main" resname="menu.type.main">
+        <source>menu.type.main</source>
+        <target>Menu principal</target>
+        <note>key: menu.type.main</note>
+      </trans-unit>
+      <trans-unit id="menu.type.footer" resname="menu.type.footer">
+        <source>menu.type.footer</source>
+        <target>Menu de pied de page</target>
+        <note>key: menu.type.footer</note>
+      </trans-unit>
+      <trans-unit id="menu.type.footer_bottom" resname="menu.type.footer_bottom">
+        <source>menu.type.footer_bottom</source>
+        <target>Menu de bas de page</target>
+        <note>key: menu.type.footer_bottom</note>
+      </trans-unit>
+      <trans-unit id="content.title" resname="content.title">
+        <source>content.title</source>
+        <target>Pages du site</target>
+        <note>key: content.title</note>
+      </trans-unit>
+      <trans-unit id="content.hint" resname="content.hint">
+        <source>content.hint</source>
+        <target>Glissez une page dans le menu.</target>
+        <note>key: content.hint</note>
+      </trans-unit>
+      <trans-unit id="content.empty" resname="content.empty">
+        <source>content.empty</source>
+        <target>Il n’y a ici aucune page qui puisse aller dans un menu.</target>
+        <note>key: content.empty</note>
+      </trans-unit>
+      <trans-unit id="content.loading" resname="content.loading">
+        <source>content.loading</source>
+        <target>Chargement des pages…</target>
+        <note>key: content.loading</note>
+      </trans-unit>
+      <trans-unit id="content.load_failed" resname="content.load_failed">
+        <source>content.load_failed</source>
+        <target>Les pages n’ont pas pu être chargées.</target>
+        <note>key: content.load_failed</note>
+      </trans-unit>
+      <trans-unit id="content.load_more" resname="content.load_more">
+        <source>content.load_more</source>
+        <target>Afficher la suite</target>
+        <note>key: content.load_more</note>
+      </trans-unit>
+      <trans-unit id="content.in_menu" resname="content.in_menu">
+        <source>content.in_menu</source>
+        <target>Dans ce menu</target>
+        <note>key: content.in_menu</note>
+      </trans-unit>
+      <trans-unit id="content.drag" resname="content.drag">
+        <source>content.drag</source>
+        <target>Glisser « %name% » dans le menu</target>
+        <note>key: content.drag</note>
+      </trans-unit>
+      <trans-unit id="field.this_page" resname="field.this_page">
+        <source>field.this_page</source>
+        <target>Cette page</target>
+        <note>key: field.this_page</note>
+      </trans-unit>
+    </body>
+  </file>
+</xliff>

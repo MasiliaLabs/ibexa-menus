@@ -1,0 +1,39 @@
+name: CI
+
+on:
+    push:
+        branches: [main]
+    pull_request:
+
+jobs:
+    php:
+        uses: MasiliaLabs/ibexa-dev-tools/.github/workflows/php.yml@1.0.3
+        with:
+            extensions: curl, dom, gd, intl, pdo_mysql, sodium, xsl
+
+    admin:
+        name: Admin scripts
+        runs-on: ubuntu-latest
+        defaults:
+            run:
+                working-directory: src/bundle/Resources/public/admin
+        env:
+            # The kit that Composer resolves for the constraint of composer.json (the version the package says it works with), not a clone.
+            MASILIA_ADMIN_KIT: ${{ github.workspace }}/vendor/masilia/ibexa-admin-kit/src/bundle/Resources/public/admin
+        steps:
+            - uses: actions/checkout@v4
+            - uses: shivammathur/setup-php@v2
+              with:
+                  php-version: '8.3'
+                  coverage: none
+            # The kit and the checker of its imports (masilia/ibexa-dev-tools) are what this job needs: plugins and scripts are not run.
+            - run: composer install --no-interaction --no-progress --no-plugins --no-scripts --ignore-platform-reqs
+              working-directory: ${{ github.workspace }}
+            - name: The imports of the kit use its entry points only
+              run: vendor/bin/masilia-check-kit-imports src
+              working-directory: ${{ github.workspace }}
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: '24'
+            # The tests need no package: Node reads the TypeScript sources as they are.
+            - run: node --experimental-strip-types --import ./test-hooks/register.mjs --test menus/*.test.ts field/*.test.ts

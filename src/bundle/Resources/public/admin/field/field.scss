@@ -1,0 +1,35 @@
+// The field "menuitem" in the form of a content. The components are the kit's (@masilia-admin-kit/styles); here is the layout of the field.
+@use '@masilia-admin-kit/styles';
+@use '@ibexa-admin-ui/src/bundle/Resources/public/scss/custom' as ibexa;
+@use '@ibexa-admin-ui/src/bundle/Resources/public/scss/functions/calculate.rem' as *;
+@use '../tree/tree';
+
+.masilia-menu-placement {
+    &__list {
+        display: flex;
+        flex-direction: column;
+        gap: calculateRem(12px);
+    }
+
+    &__menu {
+        display: flex;
+        flex-direction: column;
+        gap: calculateRem(8px);
+
+        // The input of the admin pulls itself 24px to the left of its label; the field of a form has no room for that.
+        .masilia-kit-check .form-check {
+            padding-left: calculateRem(24px);
+        }
+    }
+
+    // The tree of a ticked menu, under its checkbox and in line with its label; a long menu scrolls inside.
+    &__tree {
+        max-height: calculateRem(360px);
+        overflow: auto;
+        margin-left: calculateRem(28px);
+        padding: calculateRem(4px);
+        border: 1px solid ibexa.$ibexa-color-light;
+        border-radius: calculateRem(8px);
+        background: ibexa.$ibexa-color-white;
+    }
+}

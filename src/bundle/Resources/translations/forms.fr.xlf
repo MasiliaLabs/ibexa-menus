@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<xliff xmlns="urn:oasis:names:tc:xliff:document:1.2" version="1.2">
+  <file source-language="en" target-language="fr" datatype="plaintext" original="file.ext">
+    <body>
+      <trans-unit id="role.policy.masilia_menu" resname="role.policy.masilia_menu">
+        <source>Menus</source>
+        <target>Menus</target>
+        <note>key: role.policy.masilia_menu</note>
+      </trans-unit>
+      <trans-unit id="role.policy.masilia_menu.all_functions" resname="role.policy.masilia_menu.all_functions">
+        <source>Menus / All functions</source>
+        <target>Menus / Toutes les fonctions</target>
+        <note>key: role.policy.masilia_menu.all_functions</note>
+      </trans-unit>
+      <trans-unit id="role.policy.masilia_menu.view" resname="role.policy.masilia_menu.view">
+        <source>Menus / View</source>
+        <target>Menus / Voir</target>
+        <note>key: role.policy.masilia_menu.view</note>
+      </trans-unit>
+      <trans-unit id="role.policy.masilia_menu.manage" resname="role.policy.masilia_menu.manage">
+        <source>Menus / Manage</source>
+        <target>Menus / Gérer</target>
+        <note>key: role.policy.masilia_menu.manage</note>
+      </trans-unit>
+    </body>
+  </file>
+</xliff>

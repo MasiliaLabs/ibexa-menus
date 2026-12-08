@@ -1,0 +1,8 @@
+# Loaded only when ibexa-blocks is installed (its MenuProvider contract is there).
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+        public: false
+
+    Masilia\IbexaMenus\Integration\BlocksMenuProvider: ~

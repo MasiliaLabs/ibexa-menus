@@ -1,0 +1,24 @@
+{# The menus page is a React application: it loads its data from the JSON API, and gets the configuration of the content browser here. The list
+   and the editor of a menu are the same page: `menu` is the menu to edit, or null for the list. #}
+{% extends '@ibexadesign/masilia_kit/page.html.twig' %}
+
+{% trans_default_domain 'masilia_ibexa_menus' %}
+
+{% set kit_title = menu is null ? 'menus.title'|trans : menu.name %}
+{% set kit_breadcrumbs = menu is null
+    ? [{ value: 'menus.title'|trans }]
+    : [{ value: 'menus.title'|trans, url: path('masilia.ibexa_menus.list') }, { value: menu.name }] %}
+{% set kit_entry = 'masilia-menus-react' %}
+{% set kit_body_class = 'masilia-menus-view' %}
+{% set kit_container = true %}
+{% set kit_root = {
+    id: 'masilia-menus-root',
+    data: {
+        api: path('masilia.ibexa_menus.api.list'),
+        'edit-url': path('masilia.ibexa_menus.edit', { id: 0 }),
+        'list-url': path('masilia.ibexa_menus.list'),
+        menu: menu is null ? '' : menu.id,
+        'udw-content': ibexa_udw_config('masilia_menu_content', {}),
+        'udw-root': ibexa_udw_config('masilia_menu_root', {}),
+    },
+} %}

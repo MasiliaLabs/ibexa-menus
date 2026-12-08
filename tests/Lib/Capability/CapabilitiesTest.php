@@ -1,0 +1,344 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Masilia\IbexaMenus\Tests\Lib\Capability;
+
+use Masilia\Contracts\IbexaAi\Os\Capability;
+use Masilia\Contracts\IbexaAi\Os\Risk;
+use Masilia\Contracts\IbexaMenus\Value\Item;
+use Masilia\IbexaMenus\Api\ContentSummary;
+use Masilia\IbexaMenus\Api\TreeMapper;
+use Masilia\IbexaMenus\Capability\MenuAddItemsCapability;
+use Masilia\IbexaMenus\Capability\MenuListCapability;
+use Masilia\IbexaMenus\Capability\MenuMoveItemCapability;
+use Masilia\IbexaMenus\Capability\MenuRemoveItemsCapability;
+use Masilia\IbexaMenus\Capability\MenuTreeCapability;
+use Masilia\IbexaMenus\Capability\MenuUpdateItemCapability;
+use Masilia\IbexaMenus\Edit\ItemArguments;
+use Masilia\IbexaMenus\Tests\Support\FakeContentSummaries;
+use Masilia\IbexaMenus\Tests\Support\FixedContentReferences;
+use Masilia\IbexaMenus\Tests\Support\FixedLanguages;
+use Masilia\IbexaMenus\Tests\Support\MenusFixture;
+use PHPUnit\Framework\TestCase;
+
+final class CapabilitiesTest extends TestCase
+{
+    private MenusFixture $fixture;
+    /** @var array{menu: int, about: int, page: int, group: int, tool: int} */
+    private array $ids;
+
+    protected function setUp(): void
+    {
+        $this->fixture = new MenusFixture();
+        $this->ids = $this->fixture->menu('Main', 'main', 62);
+        $this->fixture->menu('Footer', 'footer', 313);
+    }
+
+    /** @return array<string, Capability> */
+    private function capabilities(): array
+    {
+        $languages = new FixedLanguages();
+        $references = new FixedContentReferences();
+        $mapper = new TreeMapper();
+        $service = $this->fixture->service;
+        $summaries = new FakeContentSummaries([184 => new ContentSummary(184, 'About us', 184, true, false), 12 => new ContentSummary(12, 'Team', 12, true, true)]);
+
+        $all = [
+            new MenuListCapability($service, $languages, $mapper),
+            new MenuTreeCapability($service, $languages, $mapper, $summaries),
+            new MenuAddItemsCapability($service, $languages, $references, new ItemArguments($mapper)),
+            new MenuUpdateItemCapability($service, $languages, $references),
+            new MenuMoveItemCapability($service, $languages, $references),
+            new MenuRemoveItemsCapability($service, $languages, $references),
+        ];
+
+        return array_combine(array_map(static fn (Capability $c): string => $c->name(), $all), $all);
+    }
+
+    private function capability(string $name): Capability
+    {
+        return $this->capabilities()[$name];
+    }
+
+    /** The names of a menu as a line: "Home,c184[c12],Tools[Docs]" (a content item shows as c<id>). */
+    private function outline(?int $menuId = null): string
+    {
+        return $this->level($this->fixture->service->loadTree($menuId ?? $this->ids['menu'])->items);
+    }
+
+    /** @param list<Item> $items */
+    private function level(array $items): string
+    {
+        return implode(',', array_map(fn (Item $i): string => ($i->name->get('eng-GB') ?? 'c'.$i->contentId).($i->children === [] ? '' : '['.$this->level($i->children).']'), $items));
+    }
+
+    public function testTheSixCapabilitiesAreNamedAfterTheMenuDomainAndHaveTheirRisks(): void
+    {
+        $risks = array_map(static fn (Capability $c): string => $c->risk()->value, $this->capabilities());
+
+        self::assertSame([
+            'menu.list' => 'read',
+            'menu.tree' => 'read',
+            'menu.add_items' => 'write',
+            'menu.update_item' => 'write',
+            'menu.move_item' => 'write',
+            'menu.remove_items' => 'destructive',
+        ], $risks);
+    }
+
+    public function testReadsNeedTheViewPolicyAndWritesTheManagePolicy(): void
+    {
+        foreach ($this->capabilities() as $name => $capability) {
+            self::assertSame([['masilia_menu', $capability->risk() === Risk::READ ? 'view' : 'manage']], $capability->requires(), $name);
+            self::assertSame('object', $capability->inputSchema()['type'], $name);
+            self::assertNotSame('', $capability->summary(), $name);
+            self::assertNotEmpty($capability->examples(), $name);
+        }
+    }
+
+    public function testEveryExampleIsAValidCall(): void
+    {
+        foreach ($this->capabilities() as $name => $capability) {
+            foreach ($capability->examples() as $example) {
+                $arguments = $example['arguments'];
+                if (isset($arguments['menu_id'])) {
+                    $arguments['menu_id'] = $this->ids['menu'];
+                }
+                if ($name === 'menu.add_items' && isset($arguments['parent_id'])) {
+                    $arguments['parent_id'] = $this->ids['about'];
+                }
+                if (\in_array($name, ['menu.update_item', 'menu.move_item', 'menu.remove_items'], true)) {
+                    // The examples name items of the dev menus: here the ids of the fixture stand in for them.
+                    $arguments = array_replace($arguments, $this->itemsOf($name));
+                    if (isset($arguments['parent_id'])) {
+                        $arguments['parent_id'] = $this->ids['group'];
+                    }
+                }
+                self::assertNull($capability->validate($arguments), $name.': '.$example['description']);
+            }
+        }
+    }
+
+    /** @return array<string, mixed> */
+    private function itemsOf(string $name): array
+    {
+        return $name === 'menu.remove_items' ? ['item_ids' => [$this->ids['tool']]] : ['item_id' => $this->ids['tool']];
+    }
+
+    public function testListGivesTheMenusAndCanKeepOneType(): void
+    {
+        $all = $this->capability('menu.list')->execute([])->data;
+        $footer = $this->capability('menu.list')->execute(['type' => 'footer'])->data;
+
+        self::assertSame(2, $all['total']);
+        $names = array_column($all['menus'], 'name');
+        sort($names);
+        self::assertSame(['Footer', 'Main'], $names);
+        self::assertSame(1, $footer['total']);
+        self::assertSame(313, $footer['menus'][0]['rootLocationId']);
+    }
+
+    public function testTreeGivesTheItemsWithTheirIdsAndWhatTheyPointAt(): void
+    {
+        $result = $this->capability('menu.tree')->execute(['menu_id' => $this->ids['menu']]);
+
+        self::assertSame(['link', 'content', 'container'], array_column($result->data['items'], 'kind'));
+        self::assertSame($this->ids['about'], $result->data['items'][1]['id']);
+        self::assertSame('About us', $result->data['items'][1]['content']['name']);
+        self::assertTrue($result->data['items'][1]['children'][0]['content']['hidden']);
+        self::assertNotSame('', $result->data['version']);
+        self::assertNotNull($this->capability('menu.tree')->validate(['menu_id' => 999]));
+    }
+
+    public function testAddingItemsAtTheTopUnderAParentAndAtAPosition(): void
+    {
+        $add = $this->capability('menu.add_items');
+
+        $result = $add->execute(['menu_id' => $this->ids['menu'], 'items' => [
+            ['kind' => 'link', 'name' => ['eng-GB' => 'Blog', 'fre-FR' => 'Blogue'], 'url' => '/blog', 'target' => '_blank'],
+        ]]);
+        self::assertSame('Home,c184[c12],Tools[Docs],Blog', $this->outline());
+        self::assertSame(['new.0'], array_keys($result->data['added']));
+        $blog = $this->fixture->service->loadTree($this->ids['menu'])->items[3];
+        self::assertSame($result->data['added']['new.0'], $blog->id);
+        self::assertSame(['Blog', 'Blogue', '_blank'], [$blog->name->get('eng-GB'), $blog->name->get('fre-FR'), $blog->target]);
+
+        $add->execute(['menu_id' => $this->ids['menu'], 'parent_id' => $this->ids['group'], 'position' => 0, 'items' => [['kind' => 'link', 'name' => 'Mail', 'url' => 'mailto:a@b.org']]]);
+        self::assertSame('Home,c184[c12],Tools[Mail,Docs],Blog', $this->outline());
+
+        $add->execute(['menu_id' => $this->ids['menu'], 'position' => 1, 'items' => [['kind' => 'container', 'name' => 'More', 'children' => [['kind' => 'content', 'content_id' => 12]]]]]);
+        self::assertSame('Home,More[c12],c184[c12],Tools[Mail,Docs],Blog', $this->outline());
+    }
+
+    public function testAddingIsRefusedBeforeApprovalWhenTheCallCannotWork(): void
+    {
+        $add = $this->capability('menu.add_items');
+        $base = ['menu_id' => $this->ids['menu']];
+
+        $problems = [
+            'there is no menu' => ['menu_id' => 999, 'items' => [['kind' => 'link', 'name' => 'A', 'url' => '/']]],
+            'There is no item 999' => $base + ['parent_id' => 999, 'items' => [['kind' => 'link', 'name' => 'A', 'url' => '/']]],
+            'content 4040 does not exist' => $base + ['items' => [['kind' => 'content', 'content_id' => 4040]]],
+            'The address must be a path' => $base + ['items' => [['kind' => 'link', 'name' => 'A', 'url' => 'javascript:alert(1)']]],
+            'items.0.kind' => $base + ['items' => [['kind' => 'button', 'name' => 'A']]],
+        ];
+        foreach ($problems as $expected => $arguments) {
+            self::assertStringContainsStringIgnoringCase($expected, (string) $add->validate($arguments), $expected);
+        }
+        self::assertSame('Home,c184[c12],Tools[Docs]', $this->outline(), 'nothing was written');
+    }
+
+    public function testUpdatingAnItemChangesOnlyWhatIsGiven(): void
+    {
+        $update = $this->capability('menu.update_item');
+
+        $update->execute(['menu_id' => $this->ids['menu'], 'item_id' => $this->ids['tool'], 'name' => ['fre-FR' => 'Doc'], 'target' => '_blank']);
+        $tool = $this->fixture->service->loadTree($this->ids['menu'])->items[2]->children[0];
+        self::assertSame(['Docs', 'Doc', '/docs', '_blank'], [$tool->name->get('eng-GB'), $tool->name->get('fre-FR'), $tool->url->get('eng-GB'), $tool->target], 'the other language is kept');
+
+        $update->execute(['menu_id' => $this->ids['menu'], 'item_id' => $this->ids['tool'], 'name' => 'Manual', 'target' => null, 'active' => false]);
+        $tool = $this->fixture->service->loadTree($this->ids['menu'])->items[2]->children[0];
+        self::assertSame(['Manual', 'Manual', null, false], [$tool->name->get('eng-GB'), $tool->name->get('fre-FR'), $tool->target, $tool->active], 'a string is for every language');
+
+        $update->execute(['menu_id' => $this->ids['menu'], 'item_id' => $this->ids['tool'], 'name' => ['fre-FR' => '']]);
+        self::assertNull($this->fixture->service->loadTree($this->ids['menu'])->items[2]->children[0]->name->get('fre-FR'), 'an empty string removes a language');
+    }
+
+    public function testUpdatingAContentItemChangesItsPage(): void
+    {
+        $this->capability('menu.update_item')->execute(['menu_id' => $this->ids['menu'], 'item_id' => $this->ids['about'], 'content_id' => 12]);
+
+        self::assertSame(12, $this->fixture->service->loadTree($this->ids['menu'])->items[1]->contentId);
+    }
+
+    public function testUpdatingIsRefusedWhenItCannotWork(): void
+    {
+        $update = $this->capability('menu.update_item');
+        $base = ['menu_id' => $this->ids['menu']];
+
+        self::assertStringContainsString('There is no item 999', (string) $update->validate($base + ['item_id' => 999, 'name' => 'x']));
+        self::assertStringContainsString('Nothing to change', (string) $update->validate($base + ['item_id' => $this->ids['tool']]));
+        self::assertStringContainsString('not a content item', (string) $update->validate($base + ['item_id' => $this->ids['tool'], 'content_id' => 12]));
+        self::assertStringContainsString('does not exist', (string) $update->validate($base + ['item_id' => $this->ids['about'], 'content_id' => 4040]));
+        self::assertStringContainsString('url', (string) $update->validate($base + ['item_id' => $this->ids['group'], 'url' => '/x']), 'a group has no address');
+        self::assertStringContainsString('url', (string) $update->validate($base + ['item_id' => $this->ids['tool'], 'url' => 'javascript:x']));
+    }
+
+    public function testMovingAnItemWithWhatIsUnderIt(): void
+    {
+        $move = $this->capability('menu.move_item');
+
+        $move->execute(['menu_id' => $this->ids['menu'], 'item_id' => $this->ids['about'], 'parent_id' => $this->ids['group']]);
+        self::assertSame('Home,Tools[Docs,c184[c12]]', $this->outline());
+
+        $move->execute(['menu_id' => $this->ids['menu'], 'item_id' => $this->ids['tool'], 'parent_id' => null, 'position' => 0]);
+        self::assertSame('Docs,Home,Tools[c184[c12]]', $this->outline());
+
+        $move->execute(['menu_id' => $this->ids['menu'], 'item_id' => $this->ids['tool'], 'position' => 2]);
+        self::assertSame('Home,Tools[c184[c12]],Docs', $this->outline(), 'the parent is kept, the position counts without the item');
+    }
+
+    public function testMovingIsRefusedWhenItCannotWork(): void
+    {
+        $move = $this->capability('menu.move_item');
+        $base = ['menu_id' => $this->ids['menu']];
+
+        self::assertStringContainsString('under itself', (string) $move->validate($base + ['item_id' => $this->ids['about'], 'parent_id' => $this->ids['about']]));
+        self::assertStringContainsString('under itself', (string) $move->validate($base + ['item_id' => $this->ids['about'], 'parent_id' => $this->ids['page']]), 'not under its own child');
+        self::assertStringContainsString('There is no item 999', (string) $move->validate($base + ['item_id' => 999, 'position' => 0]));
+        self::assertStringContainsString('There is no item 999', (string) $move->validate($base + ['item_id' => $this->ids['tool'], 'parent_id' => 999]));
+        self::assertStringContainsString('Nothing to move', (string) $move->validate($base + ['item_id' => $this->ids['tool']]));
+    }
+
+    public function testRemovingTakesTheChildrenOrKeepsThem(): void
+    {
+        $remove = $this->capability('menu.remove_items');
+
+        $remove->execute(['menu_id' => $this->ids['menu'], 'item_ids' => [$this->ids['about']]]);
+        self::assertSame('Home,Tools[Docs]', $this->outline());
+
+        $this->setUp();
+        $remove = $this->capability('menu.remove_items');
+        $result = $remove->execute(['menu_id' => $this->ids['menu'], 'item_ids' => [$this->ids['group']], 'keep_children' => true]);
+        self::assertSame('Home,c184[c12],Docs', $this->outline());
+        self::assertSame(4, $result->data['item_count'], 'the group went, its child stayed: 5 items before, 4 after');
+    }
+
+    public function testRemovingIsRefusedForAnItemThatIsNotInTheMenu(): void
+    {
+        self::assertStringContainsString('There is no item 999', (string) $this->capability('menu.remove_items')->validate(['menu_id' => $this->ids['menu'], 'item_ids' => [$this->ids['tool'], 999]]));
+    }
+
+    public function testThePreviewSaysWhatChangesWhereWithBeforeAndAfter(): void
+    {
+        $text = $this->capability('menu.add_items')->preview(['menu_id' => $this->ids['menu'], 'parent_id' => $this->ids['group'], 'items' => [['kind' => 'link', 'name' => 'Mail', 'url' => 'mailto:a@b.org']]])->toApprovalText(Risk::WRITE);
+
+        self::assertStringContainsString('Menu: Main (id '.$this->ids['menu'].', main)', $text);
+        self::assertStringContainsString('Change: Add 1 item(s): "Mail" (Link), under "Tools"', $text);
+        self::assertStringContainsString('Under "Tools": Docs → Docs, Mail', $text);
+
+        $remove = $this->capability('menu.remove_items')->preview(['menu_id' => $this->ids['menu'], 'item_ids' => [$this->ids['about']]])->toApprovalText(Risk::DESTRUCTIVE);
+        self::assertStringContainsString('and the 1 item(s) under them', $remove);
+        self::assertStringContainsString('Top level: Home, content 184, Tools → Home, Tools', $remove);
+        self::assertStringContainsString('not touched', $remove);
+    }
+
+    public function testAMenuChangedAfterItWasReadIsRefusedNotOverwritten(): void
+    {
+        // The write capability reads the version itself; a conflict can only come between its read and its write.
+        $service = $this->fixture->service;
+        $conflicting = new readonly class($service) implements \Masilia\Contracts\IbexaMenus\MenuService {
+            public function __construct(private \Masilia\Contracts\IbexaMenus\MenuService $inner)
+            {
+            }
+
+            public function listMenus(): array
+            {
+                return $this->inner->listMenus();
+            }
+
+            public function loadMenu(int $id): \Masilia\Contracts\IbexaMenus\Value\Menu
+            {
+                return $this->inner->loadMenu($id);
+            }
+
+            public function loadMenuByRemoteId(string $remoteId): \Masilia\Contracts\IbexaMenus\Value\Menu
+            {
+                return $this->inner->loadMenuByRemoteId($remoteId);
+            }
+
+            public function findMenu(string $type, int $rootLocationId): ?\Masilia\Contracts\IbexaMenus\Value\Menu
+            {
+                return $this->inner->findMenu($type, $rootLocationId);
+            }
+
+            public function createMenu(\Masilia\Contracts\IbexaMenus\Value\MenuDraft $draft): \Masilia\Contracts\IbexaMenus\Value\Menu
+            {
+                return $this->inner->createMenu($draft);
+            }
+
+            public function deleteMenu(int $id): void
+            {
+                $this->inner->deleteMenu($id);
+            }
+
+            public function loadTree(int $menuId): \Masilia\Contracts\IbexaMenus\Value\MenuTree
+            {
+                return $this->inner->loadTree($menuId);
+            }
+
+            public function saveTree(int $menuId, array $items, string $baseVersion, ?\Masilia\Contracts\IbexaMenus\Value\MenuDraft $header = null): \Masilia\Contracts\IbexaMenus\Value\SaveResult
+            {
+                return $this->inner->saveTree($menuId, $items, 'stale-version', $header);
+            }
+        };
+        $remove = new MenuRemoveItemsCapability($conflicting, new FixedLanguages(), new FixedContentReferences());
+
+        $result = $remove->execute(['menu_id' => $this->ids['menu'], 'item_ids' => [$this->ids['tool']]]);
+
+        self::assertFalse($result->success);
+        self::assertStringContainsString('menu.tree', $result->message);
+        self::assertSame('Home,c184[c12],Tools[Docs]', $this->outline());
+    }
+}

@@ -1,0 +1,27 @@
+# Changelog
+
+All notable changes to `masilia/ibexa-menus` are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/) (before 1.0, a minor version may contain breaking changes).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-08
+
+### Added
+- First version of the package, which replaces `novactive/ezmenumanagerbundle` (see [UPGRADE.md](UPGRADE.md)). It keeps the tables `menu_manager_menu` and `menu_manager_menu_item` and the field type `menuitem`, so the menus and fields of an existing project carry over.
+- An admin editor (Admin > Content > Menus) built on `masilia/ibexa-admin-kit`: a list with search, filters and bulk delete; the tree of the menu with drag and drop (and a row menu for the keyboard); a **content tree of the site** (the pages whose content type has a `menuitem` field, loaded one level at a time from the root of the menu's site) whose pages are dragged into the menu; a name and an address per language; the content browser of Ibexa to choose any other page; a notice (not an overwrite) when someone else saved the menu first. The trees use `@headless-tree/core` and `@headless-tree/react`, to install with `yarn add` (see the README).
+- `MenuService` and `MenuResolver` contracts (`Masilia\Contracts\IbexaMenus`): the one way to read and write menus, for the admin, the console, the migrations and the assistant. A tree is saved whole, checked, in a transaction, against the version that was read.
+- The field type `menuitem` in the content form: tick the menus of a page and drag the page to its place in the tree of each menu (a row menu moves it with the keyboard); kept in step on publish (main language), cleaned up on delete.
+- Rendering through KnpMenu, cached with the tags of Ibexa (`cache_ttl`), built as the current user, and purged from the HTTP cache with `ibexa/http-cache`; the Twig function `masilia_menu(type, root?)`; the menus of the layout of `masilia/ibexa-blocks` when it is installed.
+- The `menu` step for the Kaliop migrations (`create`, `load`, `update`, `delete`, with references), and the commands `masilia:menus:export`, `masilia:menus:import` (`--dry-run`, `--strict`) and `masilia:menus:check` (`--fix`).
+- Six assistant capabilities with `masilia/ibexa-ai`: `menu.list`, `menu.tree`, `menu.add_items`, `menu.update_item`, `menu.move_item`, `menu.remove_items`.
+- Policies `masilia_menu/view` and `masilia_menu/manage`; translations in English and French; a Symfony Flex recipe.
+- Three idempotent migrations: they create the tables on a fresh install, add `content_id` and the indexes and unique keys (and stop, listing the rows, if the data would break them), and rename the policies.
+
+### Changed
+- **Breaking** (from the Novactive bundle): the configuration key `nova_menu_manager.*.menu_types` is `masilia_ibexa_menus.system.*.menu_types`; the policies `menu_manager/*` are `masilia_menu/*`; the admin pages are `/menus` and the front preview page is removed; the Twig functions `ezmenumanager_menu_jstree` and `ezmenumanager_breadcrumb`, the service `MenuBuilder` and the tag `ezmenumanager.menuitemtype` are removed. See [UPGRADE.md](UPGRADE.md).
+
+### Fixed
+- Compared with the Novactive bundle: a name or an address is no longer lost on a save (a value of `0` or an empty text was filtered out), the names per language no longer collapse after a move, two items that point at the same page are both kept, the menu cache is used and invalidated by what changes, a menu built for an editor is no longer served to visitors, a rename or move of a page changes the menu at once, and the bulk delete and the field type checkboxes work on Ibexa 5.
+
+[Unreleased]: https://github.com/MasiliaLabs/ibexa-menus/compare/0.1.0...HEAD
+[0.1.0]: https://github.com/MasiliaLabs/ibexa-menus/releases/tag/0.1.0

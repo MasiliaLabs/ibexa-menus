@@ -1,0 +1,111 @@
+// The look of the three trees (content tree, menu tree, tree of the field): the rows, the drop line, the badges. No component of the kit
+// is a tree, so these few rules are the package's own; the colours and the sizes are those of the admin.
+@use '@ibexa-admin-ui/src/bundle/Resources/public/scss/custom' as ibexa;
+@use '@ibexa-admin-ui/src/bundle/Resources/public/scss/functions/calculate.rem' as *;
+
+.masilia-tree {
+    position: relative;
+    outline: none;
+
+    &__dropline {
+        height: calculateRem(3px);
+        border-radius: calculateRem(2px);
+        background: ibexa.$ibexa-color-primary;
+        pointer-events: none;
+    }
+}
+
+.masilia-tree-row {
+    display: flex;
+    align-items: center;
+    gap: calculateRem(4px);
+    min-height: calculateRem(40px);
+    border-radius: calculateRem(4px);
+    cursor: default;
+    outline: none;
+
+    &:hover {
+        background: ibexa.$ibexa-color-light-100;
+    }
+
+    &--selected {
+        background: ibexa.$ibexa-color-primary-100;
+    }
+
+    // Where a drop would land under this item (the parent is lit, the line shows the place).
+    &--drop {
+        background: ibexa.$ibexa-color-primary-100;
+        box-shadow: inset 0 0 0 calculateRem(1px) ibexa.$ibexa-color-primary;
+    }
+
+    &--focused {
+        box-shadow: inset 0 0 0 calculateRem(2px) ibexa.$ibexa-color-primary-300;
+    }
+
+    &--muted {
+        color: ibexa.$ibexa-color-dark-400;
+    }
+
+    &__controls {
+        display: inline-flex;
+        align-items: center;
+    }
+}
+
+// What a row of the menu tree, of the content tree and of the tree of the field draws inside the row of the tree.
+.masilia-menus-item {
+    &__handle,
+    &__toggle {
+        flex: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: calculateRem(24px);
+        height: calculateRem(24px);
+        padding: 0;
+        border: 0;
+        background: none;
+        color: ibexa.$ibexa-color-dark-300;
+    }
+
+    &__handle {
+        cursor: grab;
+    }
+
+    &__toggle {
+        cursor: pointer;
+    }
+
+    &__spacer {
+        flex: none;
+        width: calculateRem(24px);
+    }
+
+    &__main {
+        flex: 1 1 auto;
+        display: flex;
+        align-items: center;
+        gap: calculateRem(8px);
+        min-width: 0;
+        padding: calculateRem(6px) calculateRem(4px);
+    }
+
+    &__name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-weight: 600;
+    }
+
+    &__kind {
+        flex: none;
+        color: ibexa.$ibexa-color-dark-400;
+        font-size: ibexa.$ibexa-text-font-size-small;
+    }
+
+    &__badges {
+        display: flex;
+        flex: none;
+        gap: calculateRem(4px);
+    }
+}

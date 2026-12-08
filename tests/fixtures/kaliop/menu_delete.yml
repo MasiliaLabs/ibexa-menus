@@ -1,0 +1,5 @@
+# Removes the menu that menu_create.yml made.
+-
+    type: menu
+    mode: delete
+    match: { type: kaliop_test, root_location_id: 62 }

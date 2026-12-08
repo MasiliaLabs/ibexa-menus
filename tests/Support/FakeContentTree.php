@@ -1,0 +1,42 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Masilia\IbexaMenus\Tests\Support;
+
+use Ibexa\Core\Base\Exceptions\NotFoundException;
+use Ibexa\Core\Base\Exceptions\UnauthorizedException;
+use Masilia\IbexaMenus\Api\ContentTree;
+use Masilia\IbexaMenus\Api\ContentTreeNode;
+use Masilia\IbexaMenus\Api\ContentTreePage;
+
+/** A tree of locations kept in memory: `$children` maps a location id to its children; ids in `$forbidden` cannot be read. */
+final readonly class FakeContentTree implements ContentTree
+{
+    /**
+     * @param array<int, list<ContentTreeNode>> $children
+     * @param list<int>                         $forbidden
+     */
+    public function __construct(private array $children, private int $treeRoot = 2, private array $forbidden = [])
+    {
+    }
+
+    public function startLocation(?int $rootLocationId): int
+    {
+        return $rootLocationId ?? $this->treeRoot;
+    }
+
+    public function page(int $locationId, int $offset, int $limit): ContentTreePage
+    {
+        if (\in_array($locationId, $this->forbidden, true)) {
+            throw new UnauthorizedException('content', 'read');
+        }
+        if (!isset($this->children[$locationId])) {
+            throw new NotFoundException('location', $locationId);
+        }
+        $all = $this->children[$locationId];
+        $window = \array_slice($all, $offset, $limit);
+
+        return new ContentTreePage(new ContentTreeNode($locationId, 1000 + $locationId, 'Location '.$locationId, 'folder', true, false, false), $window, \count($all), $offset, \count($window));
+    }
+}

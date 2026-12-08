@@ -1,0 +1,101 @@
+{
+    "name": "masilia/ibexa-menus",
+    "description": "The menus of an Ibexa site, managed in the admin (a drag-and-drop tree, language tabs, the content picker) and rendered as KnpMenu: a field type to put a content in a menu, an API, a Kaliop step, import/export and assistant capabilities",
+    "keywords": [
+        "ibexa",
+        "ibexa-dxp",
+        "ibexa-5",
+        "symfony-bundle",
+        "menus",
+        "navigation",
+        "knp-menu",
+        "admin-ui"
+    ],
+    "homepage": "https://github.com/MasiliaLabs/ibexa-menus",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "MasiliaLabs",
+            "homepage": "https://github.com/MasiliaLabs"
+        }
+    ],
+    "support": {
+        "issues": "https://github.com/MasiliaLabs/ibexa-menus/issues",
+        "source": "https://github.com/MasiliaLabs/ibexa-menus",
+        "security": "https://github.com/MasiliaLabs/ibexa-menus/security/policy"
+    },
+    "type": "ibexa-bundle",
+    "require": {
+        "doctrine/doctrine-bundle": "^2.13",
+        "doctrine/doctrine-migrations-bundle": "^3.4",
+        "doctrine/orm": "^2.20 || ^3.0",
+        "ibexa/admin-ui": "^5.0",
+        "ibexa/core": "^5.0",
+        "knplabs/knp-menu": "^3.8",
+        "masilia/ibexa-admin-kit": "^1.0",
+        "php": "^8.3",
+        "psr/cache": "^3.0",
+        "psr/log": "^3.0",
+        "symfony/cache": "^7.4",
+        "symfony/config": "^7.4",
+        "symfony/console": "^7.4",
+        "symfony/dependency-injection": "^7.4",
+        "symfony/event-dispatcher": "^7.4",
+        "symfony/form": "^7.4",
+        "symfony/framework-bundle": "^7.4",
+        "symfony/http-foundation": "^7.4",
+        "symfony/http-kernel": "^7.4",
+        "symfony/routing": "^7.4",
+        "symfony/security-core": "^7.4",
+        "symfony/security-csrf": "^7.4",
+        "symfony/translation-contracts": "^3.0",
+        "symfony/yaml": "^7.4",
+        "twig/twig": "^3.0"
+    },
+    "require-dev": {
+        "ibexa/http-cache": "^5.0",
+        "masilia/ibexa-ai": "^3.0",
+        "masilia/ibexa-blocks": "^0.12 || ^0.13",
+        "masilia/ibexa-dev-tools": "^1.0",
+        "mrk-te/ibexa-migration-bundle2": "^3.1",
+        "phpstan/phpstan": "^2.1",
+        "phpunit/phpunit": "^11.5"
+    },
+    "conflict": {
+        "novactive/ezmenumanagerbundle": "*"
+    },
+    "autoload": {
+        "psr-4": {
+            "Masilia\\Bundle\\IbexaMenus\\": "src/bundle/",
+            "Masilia\\Contracts\\IbexaMenus\\": "src/contracts/",
+            "Masilia\\IbexaMenus\\": "src/lib/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Masilia\\IbexaMenus\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "phpunit": "phpunit",
+        "phpstan": "phpstan analyse --memory-limit=1G",
+        "test": [
+            "@phpunit",
+            "@phpstan"
+        ]
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "extra": {
+        "branch-alias": {
+            "dev-main": "0.1.x-dev"
+        }
+    },
+    "suggest": {
+        "masilia/ibexa-ai": "The assistant reads and edits the menus (menu.* capabilities)",
+        "masilia/ibexa-blocks": "The layout of a site gets its header and footer menus from this package",
+        "mrk-te/ibexa-migration-bundle2": "The `menu` step of the Kaliop migrations",
+        "ibexa/http-cache": "The pages that show a menu are purged from the HTTP cache when the menu changes"
+    }
+}

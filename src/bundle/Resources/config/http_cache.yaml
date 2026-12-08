@@ -1,0 +1,30 @@
+# Loaded only when ibexa/http-cache (the purge client) and FOS HttpCache (the response tagger) are installed.
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+        public: false
+
+    Masilia\IbexaMenus\HttpCache\NameChangeDetector: ~
+
+    # The pages that show a menu carry its tag: the resolver that the front asks tags the response, and the cache pool of the package is
+    # still behind it.
+    Masilia\IbexaMenus\HttpCache\TaggingMenuResolver:
+        arguments:
+            $inner: '@Masilia\IbexaMenus\Cache\MenuCache'
+            $tagger: '@fos_http_cache.http.symfony_response_tagger'
+    Masilia\Contracts\IbexaMenus\MenuResolver:
+        alias: Masilia\IbexaMenus\HttpCache\TaggingMenuResolver
+
+    Masilia\IbexaMenus\HttpCache\PurgingMenuCacheInvalidator:
+        arguments:
+            $inner: '@Masilia\IbexaMenus\Cache\IbexaMenuCacheInvalidator'
+            $purgeClient: '@ibexa.http_cache.purge_client'
+        tags:
+            - { name: monolog.logger, channel: masilia_menus }
+    Masilia\IbexaMenus\Cache\MenuCacheInvalidator:
+        alias: Masilia\IbexaMenus\HttpCache\PurgingMenuCacheInvalidator
+
+    Masilia\Bundle\IbexaMenus\EventListener\RepositoryMenuCacheSubscriber:
+        arguments:
+            $caches: '@Masilia\IbexaMenus\HttpCache\PurgingMenuCacheInvalidator'

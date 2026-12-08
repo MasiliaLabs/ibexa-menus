@@ -1,0 +1,117 @@
+// The menus page. The components are the kit's (@masilia-admin-kit/styles); here is the layout of the page itself.
+@use '@masilia-admin-kit/styles';
+@use '@ibexa-admin-ui/src/bundle/Resources/public/scss/custom' as ibexa;
+@use '@ibexa-admin-ui/src/bundle/Resources/public/scss/functions/calculate.rem' as *;
+@use '../tree/tree';
+
+$line: 1px solid ibexa.$ibexa-color-light;
+$transition: ibexa.$ibexa-admin-transition-duration ibexa.$ibexa-admin-transition;
+
+.masilia-menus-react {
+    display: flex;
+    flex-direction: column;
+    gap: calculateRem(16px);
+    padding: calculateRem(8px) 0 calculateRem(32px);
+    color: ibexa.$ibexa-color-dark;
+    font-size: ibexa.$ibexa-text-font-size;
+}
+
+.masilia-menus-editor {
+    display: flex;
+    flex-direction: column;
+    gap: calculateRem(16px);
+
+    &__back {
+        margin: 0;
+    }
+
+    &__bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: calculateRem(8px);
+    }
+
+    &__heading {
+        margin: 0;
+        font-size: ibexa.$ibexa-text-font-size-large;
+    }
+
+    &__actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: calculateRem(8px);
+    }
+
+    // The pages of the site, the tree of the menu and the panel side by side; one under the other when the page is narrow.
+    &__body {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: calculateRem(24px);
+        align-items: start;
+
+        @media (min-width: 1300px) {
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr);
+        }
+    }
+
+    &__content,
+    &__tree,
+    &__panel {
+        min-width: 0;
+        background: ibexa.$ibexa-color-white;
+        border: $line;
+        border-radius: calculateRem(8px);
+        padding: calculateRem(8px);
+    }
+
+    &__panel {
+        padding: calculateRem(16px);
+    }
+
+    // An empty menu is a place to drop a page.
+    &__tree .masilia-tree {
+        min-height: calculateRem(80px);
+    }
+
+    &__footer {
+        display: flex;
+        align-items: center;
+        gap: calculateRem(8px);
+    }
+}
+
+.masilia-menus-tree {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    &__empty {
+        margin: calculateRem(16px);
+    }
+}
+
+.masilia-menus-content {
+    &__heading {
+        margin: 0;
+        padding: calculateRem(8px) calculateRem(8px) 0;
+        font-size: ibexa.$ibexa-text-font-size-large;
+    }
+
+    &__hint {
+        margin: 0 0 calculateRem(8px);
+        padding: 0 calculateRem(8px);
+    }
+}
+
+.masilia-menus-panel {
+    display: flex;
+    flex-direction: column;
+    gap: calculateRem(16px);
+
+    &__title {
+        margin: 0;
+        font-size: ibexa.$ibexa-text-font-size-large;
+    }
+}

@@ -1,0 +1,26 @@
+{#
+The field of the type menuitem in the view of a content in the admin: the menus the content is in now, with the items above it, and a link
+to edit each menu. It reads the menus, not the field: the menu editor changes the menus without a new version of the content.
+
+Declared for the admin siteaccesses with a priority above the one of the front office (prepend, in the extension).
+#}
+{% extends '@IbexaCore/content_fields.html.twig' %}
+
+{% block menuitem_field %}
+    {% set attr = attr|merge({'class': (attr.class|default('') ~ ' ibexa-field-preview ibexa-field-preview--menuitem')|trim}) %}
+    {% set placements = masilia_content_menus(contentInfo.id) %}
+    <div {{ block('field_attributes') }}>
+        {% if placements is empty %}
+            <p>{{ 'placement.none'|trans({}, 'masilia_ibexa_menus') }}</p>
+        {% else %}
+            <ul>
+                {% for placement in placements %}
+                    <li>
+                        <a href="{{ path('masilia.ibexa_menus.edit', {id: placement.menuId}) }}"><strong>{{ placement.menuName }}</strong></a>
+                        {% if placement.trail is not empty %}<span> / {{ placement.trail|join(' / ') }}</span>{% endif %}
+                    </li>
+                {% endfor %}
+            </ul>
+        {% endif %}
+    </div>
+{% endblock %}

@@ -1,0 +1,40 @@
+# The field type "menuitem": where a content sits in the menus. The identifier and the stored format are those of the menu manager of
+# Novactive, so that the content types and the contents of an existing site carry over.
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+        public: false
+
+    Masilia\IbexaMenus\FieldType\MenuItem\ValueConverter: ~
+
+    Masilia\IbexaMenus\FieldType\MenuItem\Type:
+        parent: Ibexa\Core\FieldType\FieldType
+        autowire: true
+        tags:
+            - { name: ibexa.field_type, alias: menuitem }
+
+    Masilia\IbexaMenus\FieldType\MenuItem\Gateway\NullGateway: ~
+    Masilia\IbexaMenus\FieldType\MenuItem\MenuItemStorage:
+        arguments:
+            $gateway: '@Masilia\IbexaMenus\FieldType\MenuItem\Gateway\NullGateway'
+        tags:
+            - { name: ibexa.field_type.storage.external.handler, alias: menuitem }
+
+    Masilia\IbexaMenus\FieldType\MenuItem\LegacyConverter:
+        tags:
+            - { name: ibexa.field_type.storage.legacy.converter, alias: menuitem }
+
+    Masilia\IbexaMenus\FieldType\MenuItem\SearchField:
+        tags:
+            - { name: ibexa.field_type.indexable, alias: menuitem }
+
+    # The field in the form of a content: the widget of the menus, and what it is told (the menus of the places the content is under).
+    Masilia\IbexaMenus\Placement\ItemLabels: ~
+    Masilia\IbexaMenus\Placement\ContentPlacements: ~
+    Masilia\IbexaMenus\FieldType\MenuItem\Form\EditContextReader: ~
+    Masilia\IbexaMenus\FieldType\MenuItem\Form\PlacementOptions: ~
+    Masilia\IbexaMenus\FieldType\MenuItem\Form\MenuPlacementType: ~
+    Masilia\IbexaMenus\FieldType\MenuItem\Form\MenuItemFormMapper:
+        tags:
+            - { name: ibexa.admin_ui.field_type.form.mapper.value, fieldType: menuitem }

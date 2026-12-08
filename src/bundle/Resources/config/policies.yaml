@@ -1,0 +1,5 @@
+# The menus of the site. "view" lists and reads them (the admin pages and the read API); "manage" creates, edits and deletes them,
+# and puts a content in a menu from its edit form.
+masilia_menu:
+    view: ~
+    manage: ~

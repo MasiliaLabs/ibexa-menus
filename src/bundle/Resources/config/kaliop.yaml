@@ -1,0 +1,10 @@
+# The step `type: menu` of the Kaliop migrations. Loaded only when the migration bundle is installed.
+services:
+    Masilia\Bundle\IbexaMenus\Migration\MenuExecutor:
+        parent: kaliop_migration_bundle.executor.repository
+        arguments:
+            - '@Masilia\Contracts\IbexaMenus\MenuService'
+            - '@Masilia\IbexaMenus\Exchange\DocumentMapper'
+            - '@Masilia\IbexaMenus\Exchange\ContentReferences'
+        tags:
+            - { name: kaliop_migration_bundle.executor }

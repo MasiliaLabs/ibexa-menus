@@ -1,0 +1,33 @@
+# Creates a menu for the site that starts at the home of IMAL, with a link, a page and a group. Run on the dev site; the delete fixture removes it.
+-
+    type: menu
+    mode: create
+    name: Kaliop test menu
+    menu_type: kaliop_test
+    root_location_id: 62
+    remote_id: kaliop-test-menu
+    items:
+        - { remote_id: kaliop-home, kind: link, name: { eng-GB: Home, fre-FR: Accueil }, url: / }
+        - { remote_id: kaliop-docs, kind: link, name: Docs, url: /docs, target: _blank }
+        - kind: container
+          remote_id: kaliop-group
+          name: { eng-GB: Tools }
+          children:
+              - { remote_id: kaliop-mail, kind: link, name: Mail, url: 'mailto:contact@example.org' }
+    references:
+        -
+            identifier: kaliop_test_menu_id
+            attribute: id
+-
+    type: menu
+    mode: update
+    match: { remote_id: kaliop-test-menu }
+    name: Kaliop test menu (updated)
+    items:
+        - { remote_id: kaliop-home, kind: link, name: { eng-GB: Start, fre-FR: Accueil }, url: / }
+        - kind: container
+          remote_id: kaliop-group
+          name: { eng-GB: Tools }
+          children:
+              - { remote_id: kaliop-mail, kind: link, name: Mail, url: 'mailto:contact@example.org' }
+              - { remote_id: kaliop-phone, kind: link, name: Phone, url: 'tel:+33100000000' }

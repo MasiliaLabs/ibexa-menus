@@ -1,0 +1,17 @@
+includes:
+    - vendor/masilia/ibexa-dev-tools/config/phpstan.neon
+    - vendor/masilia/ibexa-dev-tools/config/layers.neon
+
+parameters:
+    paths:
+        - src
+    excludePaths:
+        # Extends the executors of the Kaliop migration bundle, an optional dependency: its methods are untyped, and an override cannot add types.
+        - src/bundle/Migration
+    reportUnmatchedIgnoredErrors: true
+    ignoreErrors:
+        # Doctrine gives the identifier of an entity, and a column that accepts NULL (the rows of the first version of the tables could have
+        # no remote id) can hold a NULL that PHP never writes: it does it by reflection.
+        -
+            identifier: property.unusedType
+            path: src/lib/Persistence/Entity/*
