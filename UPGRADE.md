@@ -2,7 +2,7 @@
 
 What to change in your project when you move to a version that breaks something. The full list of changes is in the [CHANGELOG](CHANGELOG.md).
 
-## From `novactive/ezmenumanagerbundle` 4.x to `masilia/ibexa-menus` 0.1
+## From `novactive/ezmenumanagerbundle` 4.x to 0.1 (`masilia/ibexa-menus`)
 
 `masilia/ibexa-menus` replaces the Novactive bundle (it declares a `conflict` with it). **Your data stays**: the tables `menu_manager_menu` and `menu_manager_menu_item` keep their names, the items keep their type, and the field type `menuitem` keeps its identifier and its stored format, so a content type with a `menuitem` field needs no change and the menus of your sites are the same after the move.
 
