@@ -7,7 +7,8 @@ All notable changes to `masilia/ibexa-menus` are documented here. The format fol
 ## [0.1.1] - 2026-12-08
 
 ### Fixed
-- Requires `ibexa/content-forms` `^5.0.1` (it was only implied by `ibexa/admin-ui`). The form of a content in 5.0.0 has no `ContentUpdateData::getContentDraft()`, which the field type `menuitem` reads: with the oldest versions that 0.1.0 allowed, the field of the content form did not load.
+- Works with the oldest versions that 0.1.0 allowed (CI now proves it). Requires `ibexa/content-forms` `^5.0.1` (it was only implied by `ibexa/admin-ui`), and the form of a draft no longer reads `ContentUpdateData::getVersionInfo()`, which `ibexa/content-forms` 5.0.1 does not have: there, the field type `menuitem` offered no menu to a content that was never published.
+- The menus of the content of an item are read as an array whatever the version of Ibexa types the answer (`iterable` in the older ones).
 
 ## [0.1.0] - 2026-12-08
 

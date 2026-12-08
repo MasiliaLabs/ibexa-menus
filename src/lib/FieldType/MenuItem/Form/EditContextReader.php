@@ -30,14 +30,16 @@ final readonly class EditContextReader
         }
 
         if ($data instanceof ContentUpdateData) {
-            $info = $data->getContentDraft()->getContentInfo();
-            $language = $data->initialLanguageCode ?? $data->getVersionInfo()->initialLanguageCode;
+            // Through the draft: ContentUpdateData::getVersionInfo() is not in ibexa/content-forms 5.0.1.
+            $version = $data->getContentDraft()->getVersionInfo();
+            $info = $version->getContentInfo();
+            $language = $data->initialLanguageCode ?? $version->initialLanguageCode;
 
             $found = [];
             try {
                 // A draft that was never published has no location yet: it is going to be under the locations it was created for.
                 if ($info->isDraft()) {
-                    $found = iterator_to_array($this->locations->loadParentLocationsForDraftContent($data->getVersionInfo()), false);
+                    $found = iterator_to_array($this->locations->loadParentLocationsForDraftContent($version), false);
                 } else {
                     foreach ($this->locations->loadLocations($info) as $location) {
                         $found[] = $this->locations->loadLocation($location->parentLocationId);

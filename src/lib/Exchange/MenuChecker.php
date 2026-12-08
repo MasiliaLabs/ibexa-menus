@@ -73,10 +73,10 @@ final readonly class MenuChecker
                 [array_values(array_unique($wanted))],
                 [ArrayParameterType::INTEGER],
             )));
-            foreach ($rows as $row) {
-                $id = (int) $row['id'];
+            foreach ($rows as $stored) {
+                $id = (int) $stored['id'];
                 if (isset($wanted[$id]) && !isset($existing[$wanted[$id]])) {
-                    $findings[] = new CheckFinding(CheckFinding::CONTENT_GONE, (int) $row['menu_id'], $id, sprintf('Item %d points at the content %d, which does not exist.', $id, $wanted[$id]), false, true);
+                    $findings[] = new CheckFinding(CheckFinding::CONTENT_GONE, (int) $stored['menu_id'], $id, sprintf('Item %d points at the content %d, which does not exist.', $id, $wanted[$id]), false, true);
                 }
             }
         }

@@ -34,7 +34,8 @@ final readonly class RepositoryContentLinkResolver implements ContentLinkResolve
         $contentIds = array_values(array_unique($contentIds));
 
         // The list leaves out what is gone or what the user may not read: both look the same from here.
-        $infos = $this->contents->loadContentInfoList($contentIds);
+        // Older versions of Ibexa type the answer as an iterable: it is an array by the id of the content.
+        $infos = iterator_to_array($this->contents->loadContentInfoList($contentIds));
         $mainLocations = [];
         foreach ($contentIds as $id) {
             $info = $infos[$id] ?? null;

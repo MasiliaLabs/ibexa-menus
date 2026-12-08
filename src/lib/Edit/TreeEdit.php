@@ -219,8 +219,7 @@ final class TreeEdit
     private static function splice(array $drafts, ?int $position, array $new): array
     {
         $at = $position === null ? \count($drafts) : max(0, min($position, \count($drafts)));
-        array_splice($drafts, $at, 0, $new);
 
-        return $drafts;
+        return [...\array_slice($drafts, 0, $at), ...$new, ...\array_slice($drafts, $at)];
     }
 }
