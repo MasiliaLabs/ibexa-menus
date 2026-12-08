@@ -30,6 +30,7 @@
         "doctrine/doctrine-migrations-bundle": "^3.4",
         "doctrine/orm": "^2.20 || ^3.0",
         "ibexa/admin-ui": "^5.0",
+        "ibexa/content-forms": "^5.0.1",
         "ibexa/core": "^5.0",
         "knplabs/knp-menu": "^3.8",
         "masilia/ibexa-admin-kit": "^1.0",

@@ -4,6 +4,11 @@ All notable changes to `masilia/ibexa-menus` are documented here. The format fol
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-08
+
+### Fixed
+- Requires `ibexa/content-forms` `^5.0.1` (it was only implied by `ibexa/admin-ui`). The form of a content in 5.0.0 has no `ContentUpdateData::getContentDraft()`, which the field type `menuitem` reads: with the oldest versions that 0.1.0 allowed, the field of the content form did not load.
+
 ## [0.1.0] - 2026-12-08
 
 ### Added
@@ -23,5 +28,6 @@ All notable changes to `masilia/ibexa-menus` are documented here. The format fol
 ### Fixed
 - Compared with the Novactive bundle: a name or an address is no longer lost on a save (a value of `0` or an empty text was filtered out), the names per language no longer collapse after a move, two items that point at the same page are both kept, the menu cache is used and invalidated by what changes, a menu built for an editor is no longer served to visitors, a rename or move of a page changes the menu at once, and the bulk delete and the field type checkboxes work on Ibexa 5.
 
-[Unreleased]: https://github.com/MasiliaLabs/ibexa-menus/compare/0.1.0...HEAD
+[Unreleased]: https://github.com/MasiliaLabs/ibexa-menus/compare/0.1.1...HEAD
+[0.1.1]: https://github.com/MasiliaLabs/ibexa-menus/compare/0.1.0...0.1.1
 [0.1.0]: https://github.com/MasiliaLabs/ibexa-menus/releases/tag/0.1.0
