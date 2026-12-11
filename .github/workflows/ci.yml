@@ -7,7 +7,7 @@ on:
 
 jobs:
     php:
-        uses: MasiliaLabs/ibexa-dev-tools/.github/workflows/php.yml@1.0.3
+        uses: MasiliaLabs/ibexa-dev-tools/.github/workflows/php.yml@main
         with:
             extensions: curl, dom, gd, intl, pdo_mysql, pdo_sqlite, sodium, xsl
 
@@ -28,6 +28,7 @@ jobs:
                     --health-timeout=5s
                     --health-retries=20
         env:
+            COMPOSER_NO_SECURITY_BLOCKING: 1   # every version of api-platform/core that Ibexa accepts has an advisory: see ibexa-dev-tools 1.0.4
             # A throw-away database: its tables are dropped and created again by the tests.
             MENUS_TEST_DATABASE_URL: mysql://root:root@127.0.0.1:3306/menus_test?serverVersion=10.11.0-MariaDB&charset=utf8mb4
         steps:
@@ -49,6 +50,7 @@ jobs:
             run:
                 working-directory: src/bundle/Resources/public/admin
         env:
+            COMPOSER_NO_SECURITY_BLOCKING: 1   # see the database job
             # The kit that Composer resolves for the constraint of composer.json (the version the package says it works with), not a clone.
             MASILIA_ADMIN_KIT: ${{ github.workspace }}/vendor/masilia/ibexa-admin-kit/src/bundle/Resources/public/admin
         steps:
@@ -73,6 +75,9 @@ jobs:
     # React and of the tree component are installed for the check only, a host builds the scripts with what it has.
     types:
         name: Type check
+        env:
+            # Every version of api-platform/core that Ibexa accepts has an advisory: see ibexa-dev-tools 1.0.4.
+            COMPOSER_NO_SECURITY_BLOCKING: 1
         runs-on: ubuntu-latest
         steps:
             - uses: actions/checkout@v4
