@@ -4,6 +4,8 @@ All notable changes to `masilia/ibexa-menus` are documented here. The format fol
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-11
+
 ### Added
 - **Scopes**: a menu belongs to a siteaccess group (a site), a siteaccess, or every site; `masilia_menu(type)` takes the most specific (siteaccess, then site, then every site). `MenuResolver::resolveCurrent()`, `MenuService::findMenuForScope()`, `Menu::$scope`, `MenuDraft::$scope`; `scope` in the export documents and in the Kaliop step; the admin picks a **Site**. `masilia:menus:check --fix` gives the existing menus their site.
 - **Permissions per site**: the policy `masilia_menu/place` (putting a page in a menu from its content form; `manage` implies it) and Ibexa's **SiteAccess** limitation on `view`, `manage` and `place`. Applied by the admin API, the editor (per-menu read-only), the field `menuitem` (also when publishing), and the assistant capabilities.
@@ -13,6 +15,7 @@ All notable changes to `masilia/ibexa-menus` are documented here. The format fol
 - Tests on MariaDB (migrations from a Novactive-shaped database, locks, history), a `tsc` job in CI, and a local Playwright suite (`tests/e2e`).
 
 ### Changed
+- **Breaking** (only for code that implements the contracts or the internal ports, not for users of the services): `MenuService` has `findMenuForScope()`, `MenuResolver` has `resolveCurrent()`, `Menu` and `MenuDraft` have a `scope`, `ContentTree` has `search()`, and `ResolverContext` (internal) has `rootLocationId()`. A menu made for a root keeps working until `masilia:menus:check --fix` gives it its site. See [UPGRADE.md](UPGRADE.md).
 - A save locks the row of the menu: two editors can no longer overwrite each other between the version check and the write.
 - Fewer queries: items are counted without being loaded, the names of the pages of a menu are read in one batch, and the field loads the tree of a menu when it is ticked (it no longer ships every tree in every content form).
 - `menu_manager_menu_item.name` is a `TEXT` (a name was limited to 255 characters for all languages together; now 255 per language, addresses 2048). Unique key (`type`, `scope`) replaces (`type`, `root_location_id`).
@@ -46,6 +49,7 @@ All notable changes to `masilia/ibexa-menus` are documented here. The format fol
 ### Fixed
 - Compared with the Novactive bundle: a name or an address is no longer lost on a save (a value of `0` or an empty text was filtered out), the names per language no longer collapse after a move, two items that point at the same page are both kept, the menu cache is used and invalidated by what changes, a menu built for an editor is no longer served to visitors, a rename or move of a page changes the menu at once, and the bulk delete and the field type checkboxes work on Ibexa 5.
 
-[Unreleased]: https://github.com/MasiliaLabs/ibexa-menus/compare/0.1.1...HEAD
+[Unreleased]: https://github.com/MasiliaLabs/ibexa-menus/compare/0.2.0...HEAD
+[0.2.0]: https://github.com/MasiliaLabs/ibexa-menus/compare/0.1.1...0.2.0
 [0.1.1]: https://github.com/MasiliaLabs/ibexa-menus/compare/0.1.0...0.1.1
 [0.1.0]: https://github.com/MasiliaLabs/ibexa-menus/releases/tag/0.1.0
