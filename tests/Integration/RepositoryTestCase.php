@@ -25,8 +25,12 @@ abstract class RepositoryTestCase extends IbexaKernelTestCase
         return IbexaTestKernel::class;
     }
 
+    /** @var callable|null the exception handler that was there before the kernel booted */
+    private $exceptionHandler;
+
     protected function setUp(): void
     {
+        $this->exceptionHandler = self::currentExceptionHandler();
         self::bootKernel();
         // The schema import drops and recreates the tables of Ibexa: it only ever runs on a throw-away SQLite database.
         if (!self::getDoctrineConnection()->getDatabasePlatform() instanceof SQLitePlatform) {
@@ -35,6 +39,24 @@ abstract class RepositoryTestCase extends IbexaKernelTestCase
         self::loadSchema();
         self::loadFixtures();
         self::setAdministratorUser();
+    }
+
+    protected function tearDown(): void
+    {
+        parent::tearDown();
+        // The oldest FrameworkBundle that we allow registers an exception handler when it boots and does not remove it on shutdown:
+        // PHPUnit would call each of these tests risky.
+        for ($i = 0; $i < 10 && self::currentExceptionHandler() !== $this->exceptionHandler; ++$i) {
+            restore_exception_handler();
+        }
+    }
+
+    private static function currentExceptionHandler(): ?callable
+    {
+        $current = set_exception_handler(static fn (): null => null);
+        restore_exception_handler();
+
+        return $current;
     }
 
     /** @param array<string, string> $names by language */
