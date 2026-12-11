@@ -4,6 +4,23 @@ All notable changes to `masilia/ibexa-menus` are documented here. The format fol
 
 ## [Unreleased]
 
+### Added
+- **Scopes**: a menu belongs to a siteaccess group (a site), a siteaccess, or every site; `masilia_menu(type)` takes the most specific (siteaccess, then site, then every site). `MenuResolver::resolveCurrent()`, `MenuService::findMenuForScope()`, `Menu::$scope`, `MenuDraft::$scope`; `scope` in the export documents and in the Kaliop step; the admin picks a **Site**. `masilia:menus:check --fix` gives the existing menus their site.
+- **Permissions per site**: the policy `masilia_menu/place` (putting a page in a menu from its content form; `manage` implies it) and Ibexa's **SiteAccess** limitation on `view`, `manage` and `place`. Applied by the admin API, the editor (per-menu read-only), the field `menuitem` (also when publishing), and the assistant capabilities.
+- **History**: the last `history_size` saves of a menu (default 20, 0 = off) with who and what changed, and **Restore**. Table `menu_manager_menu_revision`.
+- **Active trail**: `item.isCurrent` and the extra `inTrail`; `masilia_menu(type, root?, current?)`.
+- Editor: search in the content tree, a banner for items whose page is gone or hidden, an **Export** button, the setting `content_tree.hidden_content_types`.
+- Tests on MariaDB (migrations from a Novactive-shaped database, locks, history), a `tsc` job in CI, and a local Playwright suite (`tests/e2e`).
+
+### Changed
+- A save locks the row of the menu: two editors can no longer overwrite each other between the version check and the write.
+- Fewer queries: items are counted without being loaded, the names of the pages of a menu are read in one batch, and the field loads the tree of a menu when it is ticked (it no longer ships every tree in every content form).
+- `menu_manager_menu_item.name` is a `TEXT` (a name was limited to 255 characters for all languages together; now 255 per language, addresses 2048). Unique key (`type`, `scope`) replaces (`type`, `root_location_id`).
+- A menu with no root and no scope ("every site") is now served; before it was never found.
+
+### Fixed
+- An address that starts with `//` or `/\` (another host in disguise) is refused.
+
 ## [0.1.1] - 2026-12-08
 
 ### Fixed

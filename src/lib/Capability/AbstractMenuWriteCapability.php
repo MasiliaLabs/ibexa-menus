@@ -16,6 +16,7 @@ use Masilia\Contracts\IbexaMenus\Value\SaveResult;
 use Masilia\IbexaMenus\Edit\TreeEdit;
 use Masilia\IbexaMenus\Exchange\ContentReferences;
 use Masilia\IbexaMenus\Language\Languages;
+use Masilia\IbexaMenus\Security\MenuAccess;
 use Masilia\IbexaMenus\Tree\TreePlanner;
 
 /**
@@ -33,9 +34,10 @@ abstract class AbstractMenuWriteCapability extends AbstractMenuCapability
     public function __construct(
         MenuService $menus,
         Languages $languages,
+        MenuAccess $access,
         protected readonly ContentReferences $references,
     ) {
-        parent::__construct($menus, $languages);
+        parent::__construct($menus, $languages, $access);
     }
 
     final public function requires(): array
@@ -127,6 +129,10 @@ abstract class AbstractMenuWriteCapability extends AbstractMenuCapability
     private function plan(array $arguments): array
     {
         $tree = $this->menus->loadTree($this->menuId($arguments));
+        // `requires()` only says that the user has the policy somewhere: it may be limited to the siteaccesses of other menus.
+        if (!$this->access->canManage($tree->menu)) {
+            throw new InvalidArgumentException(sprintf('You may not change the menu "%s": your role does not give you the menus of its site.', $tree->menu->name));
+        }
         $before = TreeEdit::drafts($tree->items);
         $after = $this->edit($before, $arguments);
         (new TreePlanner($this->languages->codes()))->plan($tree->items, $after);

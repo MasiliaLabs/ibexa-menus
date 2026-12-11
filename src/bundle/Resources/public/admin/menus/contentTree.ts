@@ -24,6 +24,16 @@ export interface ContentTreePageDto {
     nextOffset: number;
 }
 
+/** The least text that is searched for: one letter would find half of the site. */
+export const MIN_SEARCH = 2;
+
+/** The text to search for, or null when it is too short to search. */
+export function searchTerm(text: string): string | null {
+    const term = text.trim();
+
+    return term.length >= MIN_SEARCH ? term : null;
+}
+
 /** What travels with a drag from the content tree to the menu tree. */
 export interface DraggedPage {
     contentId: number;

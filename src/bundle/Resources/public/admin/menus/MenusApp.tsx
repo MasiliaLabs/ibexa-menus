@@ -30,7 +30,7 @@ export function MenusApp({ apiUrl, editUrl, listUrl, menuId, udw }: MenusAppProp
     } else if (failed || data === null) {
         body = <Alert type="error" title={t('ui.load_failed')} />;
     } else if (menuId === null) {
-        body = <MenuList api={api} data={data} editUrl={editUrl} udw={udw} onChanged={() => void reload()} />;
+        body = <MenuList api={api} data={data} editUrl={editUrl} onChanged={() => void reload()} />;
     } else {
         body = <MenuEditor api={api} menuId={menuId} data={data} listUrl={listUrl} udw={udw} />;
     }

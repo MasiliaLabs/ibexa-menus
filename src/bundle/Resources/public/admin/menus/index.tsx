@@ -37,7 +37,7 @@ function mount(): void {
                 editUrl={container.dataset.editUrl ?? '/menus/0'}
                 listUrl={container.dataset.listUrl ?? '/menus'}
                 menuId={Number.isNaN(menu) ? null : menu}
-                udw={{ content: json(container.dataset.udwContent), root: json(container.dataset.udwRoot) }}
+                udw={{ content: json(container.dataset.udwContent) }}
             />
         </StrictMode>,
     );

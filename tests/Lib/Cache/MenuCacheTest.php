@@ -56,6 +56,11 @@ final class MenuCacheTest extends TestCase
             {
                 return $this->test->answer();
             }
+
+            public function resolveCurrent(string $type): ?ResolvedMenu
+            {
+                return $this->test->answer();
+            }
         };
         $visitor = &$this->visitor;
         $context = new class($visitor) implements ResolverContext {
@@ -72,6 +77,11 @@ final class MenuCacheTest extends TestCase
             public function siteAccess(): ?string
             {
                 return $this->visitor['siteAccess'];
+            }
+
+            public function rootLocationId(): ?int
+            {
+                return 62;
             }
 
             public function userId(): ?int
@@ -110,6 +120,31 @@ final class MenuCacheTest extends TestCase
 
         self::assertSame(1, $this->resolved);
         self::assertEquals($first, $second);
+    }
+
+    public function testTheMenuOfTheCurrentSiteaccessIsKeptToo(): void
+    {
+        $cache = $this->cache();
+
+        $first = $cache->resolveCurrent('main');
+        $second = $cache->resolveCurrent('main');
+
+        self::assertSame(1, $this->resolved);
+        self::assertEquals($first, $second);
+    }
+
+    public function testTheKeyOfTheCurrentMenuSeparatesSiteaccessesLanguagesUsersAndTypes(): void
+    {
+        $keys = [
+            MenuCacheKey::forCurrent('main', 'site_fr', ['fre-FR'], null),
+            MenuCacheKey::forCurrent('menu_footer', 'site_fr', ['fre-FR'], null),
+            MenuCacheKey::forCurrent('main', 'site_ar', ['fre-FR'], null),
+            MenuCacheKey::forCurrent('main', 'site_fr', ['ara-SA'], null),
+            MenuCacheKey::forCurrent('main', 'site_fr', ['fre-FR'], 14),
+        ];
+
+        self::assertCount(5, array_unique($keys));
+        self::assertNotSame(MenuCacheKey::for('main', 62, 'site_fr', ['fre-FR'], null), $keys[0], 'The menu by root and the menu of the siteaccess do not share an entry.');
     }
 
     public function testAnEmptyAnswerIsCachedToo(): void

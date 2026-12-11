@@ -26,6 +26,22 @@ final class MenuCacheKey
         );
     }
 
+    /**
+     * The key of the menu of the current siteaccess: the siteaccess says which menu it is (the root is not part of it).
+     *
+     * @param list<string> $languages
+     */
+    public static function forCurrent(string $type, ?string $siteAccess, array $languages, ?int $userId): string
+    {
+        return sprintf(
+            'masilia-menus-current-%s-%s-%s-%s',
+            self::safe($type),
+            self::safe($siteAccess ?? ''),
+            md5(implode(',', $languages)),
+            $userId === null ? 'anon' : 'u'.$userId,
+        );
+    }
+
     /** A key does not hold {}()/\@: and the type or the siteaccess is the name that somebody typed. */
     private static function safe(string $text): string
     {

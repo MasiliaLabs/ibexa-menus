@@ -18,7 +18,7 @@ final class MenusFixture
     public function __construct()
     {
         $repository = new InMemoryMenuRepository();
-        $this->service = new DoctrineMenuService($repository, new FixedLanguages(), new RecordingInvalidator($repository));
+        $this->service = new DoctrineMenuService($repository, new FixedLanguages(), new RecordingInvalidator($repository), Installation::scopes());
     }
 
     /**
@@ -27,9 +27,9 @@ final class MenusFixture
      *
      * @return array{menu: int, about: int, page: int, group: int, tool: int}
      */
-    public function menu(string $name, ?string $type, ?int $root, int $aboutContent = 184, int $pageContent = 12): array
+    public function menu(string $name, ?string $type, ?int $root, int $aboutContent = 184, int $pageContent = 12, ?string $scope = null): array
     {
-        $menu = $this->service->createMenu(new MenuDraft($name, $type, $root));
+        $menu = $this->service->createMenu(new MenuDraft($name, $type, $root, null, $scope));
         $result = $this->service->saveTree($menu->id, [
             new ItemDraft(ItemKind::Link, LocalizedText::of(['eng-GB' => 'Home', 'fre-FR' => 'Accueil']), LocalizedText::of(['eng-GB' => '/']), null, true, null, null, 'home'),
             new ItemDraft(ItemKind::Content, LocalizedText::empty(), LocalizedText::empty(), null, true, $aboutContent, null, 'about', null, [

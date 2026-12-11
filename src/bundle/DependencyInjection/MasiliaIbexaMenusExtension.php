@@ -45,7 +45,6 @@ final class MasiliaIbexaMenusExtension extends Extension implements PrependExten
         $container->prependExtensionConfig('ibexa', [
             'system' => ['default' => ['universal_discovery_widget_module' => ['configuration' => [
                 'masilia_menu_content' => ['multiple' => false, 'containers_only' => false, 'allow_confirmation' => true, 'allow_redirects' => false],
-                'masilia_menu_root' => ['multiple' => false, 'containers_only' => true, 'allow_confirmation' => true, 'allow_redirects' => false],
             ]]]],
         ]);
         // The field menuitem in the admin: its form (the widget of the menus), its view, and its (empty) settings.
@@ -95,6 +94,8 @@ final class MasiliaIbexaMenusExtension extends Extension implements PrependExten
         $processor = new ConfigurationProcessor($container, 'masilia_ibexa_menus');
         $processor->mapSetting('menu_types', $config);
         $processor->mapSetting('cache_ttl', $config);
+        $processor->mapSetting('history_size', $config);
+        $processor->mapSetting('content_tree', $config);
 
         $container->setParameter('masilia_ibexa_menus.blocks_menu_provider', $config['blocks_menu_provider']);
     }

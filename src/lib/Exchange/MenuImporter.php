@@ -12,6 +12,7 @@ use Masilia\Contracts\IbexaMenus\Value\Menu;
 use Masilia\Contracts\IbexaMenus\Value\MenuDraft;
 use Masilia\Contracts\IbexaMenus\Value\Problem;
 use Masilia\IbexaMenus\Language\Languages;
+use Masilia\IbexaMenus\Scope\Scopes;
 use Masilia\IbexaMenus\Tree\TreePlanner;
 use Throwable;
 
@@ -19,7 +20,9 @@ use Throwable;
  * A file of `masilia-menus/1` into the menus. Every menu is read and checked first, with the rules of the service, so that a dry run says
  * what a real run does and an error has its path in the file; then the menus are written one by one through the menu service.
  *
- *  - a menu is the one that has the same `remote_id`, else the one of the same type for the same site; no match creates it;
+ *  - a menu is the one that has the same `remote_id`, else the one of the same type for the same scope (or site); no match creates it;
+ *  - a menu that the file gives a location and no scope (a file of before the scopes) is given the one site that has this location, unless
+ *    that site has a menu of the type already or no site has it (then it stays a menu of its location);
  *  - its items replace those of the menu (an item with the `remote_id` of one of its items is that item), unless the file has no `items`;
  *  - a menu that is already what the file says is left alone, and is not rewritten.
  *
@@ -34,6 +37,7 @@ final readonly class MenuImporter
         private DocumentMapper $documents,
         private MenuExporter $exporter,
         private Languages $languages,
+        private Scopes $scopes,
     ) {
     }
 
@@ -94,7 +98,7 @@ final readonly class MenuImporter
     {
         $document = MenuDocument::fromArray($menu);
         $existing = $this->find($document);
-        $header = $this->documents->header($document, $existing);
+        $header = $this->withSite($this->documents->header($document, $existing), $existing);
         $tree = $existing === null ? null : $this->menus->loadTree($existing->id);
         $current = $tree->items ?? [];
         $items = $this->documents->items($document, $tree);
@@ -111,6 +115,24 @@ final readonly class MenuImporter
         );
     }
 
+    /** A menu of before the scopes is given the site that has its location, when that is one site and it is free. */
+    private function withSite(MenuDraft $header, ?Menu $existing): MenuDraft
+    {
+        if ($header->scope !== null || $header->rootLocationId === null || $header->type === null) {
+            return $header;
+        }
+        $sites = $this->scopes->sitesOfRoot($header->rootLocationId);
+        if (\count($sites) !== 1) {
+            return $header;
+        }
+        $other = $this->menus->findMenuForScope($header->type, $sites[0]);
+        if ($other !== null && $other->id !== $existing?->id) {
+            return $header;
+        }
+
+        return new MenuDraft($header->name, $header->type, null, $header->remoteId, $sites[0]);
+    }
+
     /** The menu the file means: by remote id, else by type and site; null when there is none (it is to be created). */
     private function find(MenuDocument $document): ?Menu
     {
@@ -124,7 +146,14 @@ final readonly class MenuImporter
 
         $draft = $this->documents->header($document);
 
-        return $draft->type !== null && $draft->rootLocationId !== null ? $this->menus->findMenu($draft->type, $draft->rootLocationId) : null;
+        if ($draft->type === null) {
+            return null;
+        }
+        if ($draft->scope !== null) {
+            return $this->menus->findMenuForScope($draft->type, $draft->scope);
+        }
+
+        return $draft->rootLocationId !== null ? $this->menus->findMenu($draft->type, $draft->rootLocationId) : null;
     }
 
     /**
@@ -135,7 +164,9 @@ final readonly class MenuImporter
      */
     private function differs(Menu $existing, MenuDraft $header, MenuDocument $document, array $items, string $menuName): bool
     {
-        if ([$header->name, $header->type, $header->rootLocationId] !== [$existing->name, $existing->type, $existing->rootLocationId]) {
+        // The root of a menu with a scope follows from the scope: only a menu without one is compared by its root.
+        if ([$header->name, $header->type, $header->scope] !== [$existing->name, $existing->type, $existing->scope]
+            || ($header->scope === null && $header->rootLocationId !== $existing->rootLocationId)) {
             return true;
         }
         if ($document->items === null) {

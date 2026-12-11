@@ -6,6 +6,9 @@ namespace Masilia\IbexaMenus\Exchange;
 
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
+use Masilia\Contracts\IbexaMenus\Value\LocalizedText;
+use Masilia\IbexaMenus\Scope\Scopes;
+use Masilia\IbexaMenus\Tree\UrlPolicy;
 
 /**
  * Reads the rows of the item table as they are stored, which the entities hide: they fall back on the address when `content_id` is empty,
@@ -14,13 +17,19 @@ use Doctrine\DBAL\Connection;
  *
  *  - `content_id` empty, or not the content that the address `content:<id>` names: the address is right (it is what the fork writes), `fix` copies it;
  *  - a content that no longer exists: reported, nothing to repair here;
+ *  - a menu that only knows the root of its site (before the scopes): `fix` gives it the one site that has this root, unless that site has
+ *    a menu of this type already, or no site has the root, or several do (reported, the menu goes on working through its root);
+ *  - a menu whose scope is no site or siteaccess of this installation: reported (the menu is not shown any more);
+ *  - a menu whose stored root is not the one of its scope (a siteaccess was moved to another root): `fix` writes the root of the scope;
+ *  - a link whose address the policy of the editor refuses today (for instance `//host/path`, which a browser takes for another host): reported,
+ *    the editor cannot save the menu until it is changed;
  *  - a name that is plain text and not a JSON object by language: reported for information, the next save of the menu writes it as JSON.
  *
  * @internal
  */
 final readonly class MenuChecker
 {
-    public function __construct(private Connection $connection)
+    public function __construct(private Connection $connection, private Scopes $scopes, private UrlPolicy $urls = new UrlPolicy())
     {
     }
 
@@ -41,6 +50,13 @@ final readonly class MenuChecker
             $name = $row['name'];
             if ($name !== null && $name !== '' && !str_starts_with(ltrim($name), '{')) {
                 $findings[] = new CheckFinding(CheckFinding::LEGACY_NAME, $menuId, $id, sprintf('Item %d: the name is plain text, not a text for each language.', $id), false, false);
+            }
+            if ($row['type'] === 'menuitem') {
+                foreach (LocalizedText::fromStorage($row['url'])->toArray() as $language => $url) {
+                    if (!$this->urls->isAllowed($url)) {
+                        $findings[] = new CheckFinding(CheckFinding::URL_REFUSED, $menuId, $id, sprintf('Item %d: the address "%s" (%s) is not allowed: use a path, an anchor, or an address that starts with http://, https://, mailto: or tel:.', $id, $url, $language), false, true);
+                    }
+                }
             }
             if ($row['type'] !== 'contentmenuitem') {
                 continue;
@@ -81,13 +97,74 @@ final readonly class MenuChecker
             }
         }
 
+        $scopeRepairs = $this->checkScopes($findings);
+
         $fixed = 0;
         if ($fix) {
+            foreach ($scopeRepairs as $menuId => $set) {
+                $fixed += (int) $this->connection->update('menu_manager_menu', $set, ['id' => $menuId]);
+            }
             foreach ($repairs as $id => $contentId) {
                 $fixed += (int) $this->connection->executeStatement('UPDATE menu_manager_menu_item SET content_id = ? WHERE id = ?', [$contentId, $id]);
             }
         }
 
         return ['findings' => $findings, 'fixed' => $fixed];
+    }
+
+    /**
+     * @param list<CheckFinding> $findings
+     *
+     * @return array<int, array<string, int|string|null>> what `fix` writes to a menu row, by menu id
+     */
+    private function checkScopes(array &$findings): array
+    {
+        /** @var list<array{id: int|string, name: string, type: ?string, root_location_id: int|string|null, scope: ?string}> $menus */
+        $menus = $this->connection->fetchAllAssociative('SELECT id, name, type, root_location_id, scope FROM menu_manager_menu ORDER BY id');
+
+        $taken = [];
+        foreach ($menus as $menu) {
+            if ($menu['scope'] !== null && $menu['type'] !== null) {
+                $taken[$menu['type']."\0".$menu['scope']] = true;
+            }
+        }
+
+        $repairs = [];
+        foreach ($menus as $menu) {
+            $id = (int) $menu['id'];
+            $root = $menu['root_location_id'] === null ? null : (int) $menu['root_location_id'];
+
+            if ($menu['scope'] === null) {
+                if ($root === null) {
+                    continue;
+                }
+                $sites = $this->scopes->sitesOfRoot($root);
+                if (\count($sites) !== 1) {
+                    $findings[] = new CheckFinding(CheckFinding::LEGACY_SCOPE, $id, 0, sprintf('Menu %d "%s" belongs to the location %d, and %s: it works through its root; choose its site in the editor.', $id, $menu['name'], $root, $sites === [] ? 'no site has it' : 'several sites have it ('.implode(', ', $sites).')'), false, false);
+                    continue;
+                }
+                $key = $menu['type']."\0".$sites[0];
+                if ($menu['type'] !== null && isset($taken[$key])) {
+                    $findings[] = new CheckFinding(CheckFinding::LEGACY_SCOPE, $id, 0, sprintf('Menu %d "%s" belongs to the location %d, which is the site "%s", but that site has a menu of the type "%s" already: it works through its root; merge the two menus.', $id, $menu['name'], $root, $sites[0], $menu['type']), false, false);
+                    continue;
+                }
+                $findings[] = new CheckFinding(CheckFinding::LEGACY_SCOPE, $id, 0, sprintf('Menu %d "%s" belongs to the location %d, not to a site: it should be for the site "%s".', $id, $menu['name'], $root, $sites[0]), true, false);
+                $repairs[$id] = ['scope' => $sites[0]];
+                $taken[$key] = true;
+                continue;
+            }
+
+            if (!$this->scopes->isKnown($menu['scope'])) {
+                $findings[] = new CheckFinding(CheckFinding::UNKNOWN_SCOPE, $id, 0, sprintf('Menu %d "%s" is for "%s", which is no site or siteaccess of this installation: it is not shown.', $id, $menu['name'], $menu['scope']), false, true);
+                continue;
+            }
+            $wanted = $this->scopes->rootOf($menu['scope']);
+            if ($wanted !== $root) {
+                $findings[] = new CheckFinding(CheckFinding::ROOT_OF_SCOPE, $id, 0, sprintf('Menu %d "%s": its stored root is %s, the root of "%s" is %s.', $id, $menu['name'], $root ?? 'none', $menu['scope'], $wanted ?? 'none'), true, true);
+                $repairs[$id] = ['root_location_id' => $wanted];
+            }
+        }
+
+        return $repairs;
     }
 }

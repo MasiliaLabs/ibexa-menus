@@ -39,4 +39,22 @@ final readonly class FakeContentTree implements ContentTree
 
         return new ContentTreePage(new ContentTreeNode($locationId, 1000 + $locationId, 'Location '.$locationId, 'folder', true, false, false), $window, \count($all), $offset, \count($window));
     }
+
+    public function search(int $locationId, string $text, int $limit): array
+    {
+        if (!isset($this->children[$locationId])) {
+            throw new NotFoundException('location', $locationId);
+        }
+
+        $found = [];
+        foreach ($this->children as $nodes) {
+            foreach ($nodes as $node) {
+                if ($node->eligible && stripos($node->name, trim($text)) !== false) {
+                    $found[$node->locationId] = $node;
+                }
+            }
+        }
+
+        return \array_slice(array_values($found), 0, $limit);
+    }
 }

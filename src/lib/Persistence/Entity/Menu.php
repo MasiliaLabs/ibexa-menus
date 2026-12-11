@@ -14,7 +14,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity]
 #[ORM\Table(name: 'menu_manager_menu')]
 #[ORM\UniqueConstraint(name: 'menu_manager_menu_remote_id_uq', columns: ['remote_id'])]
-#[ORM\UniqueConstraint(name: 'menu_manager_menu_type_root_uq', columns: ['type', 'root_location_id'])]
+#[ORM\UniqueConstraint(name: 'menu_manager_menu_type_scope_uq', columns: ['type', 'scope'])]
 class Menu
 {
     #[ORM\Id]
@@ -34,6 +34,10 @@ class Menu
         #[ORM\Column(name: 'root_location_id', type: 'integer', nullable: true)]
         private ?int $rootLocationId = null,
         ?string $remoteId = null,
+        // What the menu is for: the name of a site (a siteaccess group) or of a siteaccess; NULL for every site, and for the menus that only
+        // know a root (the way the menus were attached to a site before the scopes). The root above is derived from it.
+        #[ORM\Column(name: 'scope', type: 'string', length: 255, nullable: true)]
+        private ?string $scope = null,
     ) {
         $this->remoteId = $remoteId ?? bin2hex(random_bytes(16));
     }
@@ -63,10 +67,16 @@ class Menu
         return $this->rootLocationId;
     }
 
-    public function change(string $name, ?string $type, ?int $rootLocationId): void
+    public function scope(): ?string
+    {
+        return $this->scope;
+    }
+
+    public function change(string $name, ?string $type, ?int $rootLocationId, ?string $scope = null): void
     {
         $this->name = $name;
         $this->type = $type;
         $this->rootLocationId = $rootLocationId;
+        $this->scope = $scope;
     }
 }

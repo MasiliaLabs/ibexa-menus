@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { addNode, canDrop, count, createNode, descendantCount, displayName, find, fromApi, indent, moveBy, moveNode, nodeAtPath, outdent, removeNode, updateNode, validate } from './tree';
+import { addNode, ancestorKeys, brokenItems, canDrop, count, createNode, descendantCount, displayName, find, fromApi, indent, keyOf, moveBy, moveNode, nodeAtPath, outdent, removeNode, updateNode, validate } from './tree';
 import type { ApiItem, MenuNode } from './types';
 
 const api = (id: number, kind: ApiItem['kind'], name: string, children: ApiItem[] = []): ApiItem => ({
@@ -118,4 +118,24 @@ test('a problem of the server is found by its path', () => {
     assert.equal(nodeAtPath(nodes, 'items.0.kind')?.field, 'kind');
     assert.equal(nodeAtPath(nodes, 'items.9.name'), null, 'no such item');
     assert.equal(nodeAtPath(nodes, 'menu.name'), null, 'not an item');
+});
+
+test('the items whose page is gone or hidden are found wherever they are, in the order of the menu', () => {
+    const page = (id: number, available: boolean, hidden: boolean): ApiItem => ({ ...api(id, 'content', ''), content: { id, name: `Page ${id}`, locationId: id, available, hidden } });
+    const nodes = fromApi([
+        api(1, 'link', 'Home'),
+        api(2, 'container', 'Group', [page(3, true, false), page(4, false, false)]),
+        page(5, true, true),
+    ]);
+
+    assert.deepEqual(brokenItems(nodes).map((node) => node.id), [4, 5]);
+    assert.deepEqual(brokenItems(fromApi([api(1, 'link', 'Home')])), []);
+});
+
+test('the keys above an item are listed from the first level down', () => {
+    const nodes = fromApi([api(1, 'container', 'A', [api(2, 'container', 'B', [api(3, 'link', 'C')])])]);
+
+    assert.deepEqual(ancestorKeys(nodes, keyOf(3)), [keyOf(1), keyOf(2)]);
+    assert.deepEqual(ancestorKeys(nodes, keyOf(1)), []);
+    assert.deepEqual(ancestorKeys(nodes, 'nope'), []);
 });

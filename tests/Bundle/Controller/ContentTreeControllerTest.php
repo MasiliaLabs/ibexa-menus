@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 namespace Masilia\IbexaMenus\Tests\Bundle\Controller;
 
+use Ibexa\Contracts\Core\Repository\PermissionResolver;
 use Ibexa\Core\MVC\Symfony\Security\Authorization\Attribute;
+use Masilia\Bundle\IbexaMenus\Controller\ContentSearchController;
 use Masilia\Bundle\IbexaMenus\Controller\ContentTreeController;
 use Masilia\Contracts\IbexaMenus\MenuService;
 use Masilia\IbexaMenus\Api\ContentTreeNode;
 use Masilia\IbexaMenus\Api\MenuContents;
 use Masilia\IbexaMenus\Tests\Support\FakeContentTree;
 use Masilia\IbexaMenus\Tests\Support\MenusFixture;
+use Masilia\IbexaMenus\Tests\Support\Permissions;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\Container;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -35,8 +38,11 @@ final class ContentTreeControllerTest extends TestCase
         return new ContentTreeNode($locationId, $contentId, 'Name '.$contentId, $container ? 'folder' : 'page', $container, $eligible, $hidden);
     }
 
-    /** @param list<string> $granted */
-    private function controller(array $granted = ['view']): ContentTreeController
+    /**
+     * @param list<string>                $granted the functions of masilia_menu that the user has, without limitation
+     * @param array<string, list<string>> $limited the functions that the user has for some siteaccesses only
+     */
+    private function controller(array $granted = ['view'], array $limited = []): ContentTreeController
     {
         $tree = new FakeContentTree([
             62 => [self::node(70, 184), self::node(71, 12, hidden: true), self::node(72, 300, container: true, eligible: false)],
@@ -49,7 +55,7 @@ final class ContentTreeControllerTest extends TestCase
             }
         };
 
-        $controller = new ContentTreeController($tree, $inMenu, $this->service);
+        $controller = new ContentTreeController($tree, $inMenu, $this->service, Permissions::access($this->createStub(PermissionResolver::class), array_fill_keys($granted, true) + $limited));
         $authorization = $this->createStub(AuthorizationCheckerInterface::class);
         $authorization->method('isGranted')->willReturnCallback(static fn (mixed $attribute): bool => !$attribute instanceof Attribute || ($attribute->module === 'masilia_menu' && \in_array($attribute->function, $granted, true)));
         $container = new Container();
@@ -81,6 +87,16 @@ final class ContentTreeControllerTest extends TestCase
         self::assertSame([false, true, false], array_column($data['children'], 'hidden'));
         self::assertSame(['locationId', 'contentId', 'name', 'contentTypeIdentifier', 'isContainer', 'eligible', 'hidden', 'inMenu'], array_keys($data['children'][0]));
         self::assertFalse($data['hasMore']);
+    }
+
+    public function testAUserLimitedToOtherSiteaccessesDoesNotSeeTheTreeOfTheMenu(): void
+    {
+        // The menu is a menu of before the scopes, for the root 62 (the site "site_group": site, site_fr, site_ar).
+        [$status, $data] = $this->get(['menu_id' => $this->menuId], $this->controller([], ['view' => ['mattcch']]));
+        self::assertSame([403, 'forbidden'], [$status, $data['error']['code']]);
+
+        [$allowed] = $this->get(['menu_id' => $this->menuId], $this->controller([], ['view' => ['site_ar']]));
+        self::assertSame(200, $allowed);
     }
 
     public function testAnotherLocationCanBeOpenedAndPaged(): void
@@ -131,5 +147,45 @@ final class ContentTreeControllerTest extends TestCase
         $this->controller(['view'])->performAccessCheck();
 
         self::assertTrue(true);
+    }
+
+    private function search(array $query, ?ContentTreeController $controller = null): array
+    {
+        $tree = new FakeContentTree([
+            62 => [self::node(70, 184), self::node(71, 12, hidden: true), self::node(72, 300, container: true, eligible: false)],
+            2 => [self::node(62, 100, container: true, eligible: false)],
+        ]);
+        $inMenu = new class implements MenuContents {
+            public function inMenu(int $menuId, array $contentIds): array
+            {
+                return array_values(array_intersect($contentIds, [184]));
+            }
+        };
+        $search = new ContentSearchController($tree, $inMenu, $this->service, Permissions::access($this->createStub(PermissionResolver::class), ['view' => true]));
+        $authorization = $this->createStub(AuthorizationCheckerInterface::class);
+        $authorization->method('isGranted')->willReturn(true);
+        $container = new Container();
+        $container->set('security.authorization_checker', $authorization);
+        $search->setContainer($container);
+        $response = $search(Request::create('/x', 'GET', $query));
+        self::assertInstanceOf(JsonResponse::class, $response);
+
+        return [$response->getStatusCode(), json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR)];
+    }
+
+    public function testTheSearchFindsThePagesThatCanGoInTheMenuAndMarksTheOnesItHas(): void
+    {
+        [$status, $data] = $this->search(['menu_id' => $this->menuId, 'q' => 'name 1']);
+
+        self::assertSame(200, $status);
+        self::assertSame([184, 12], array_column($data['results'], 'contentId'), 'the container that cannot go in a menu is not offered');
+        self::assertSame([true, false], array_column($data['results'], 'inMenu'));
+        self::assertTrue($data['results'][1]['hidden']);
+    }
+
+    public function testATextOfOneCharacterFindsNothingAndAMenuThatDoesNotExistIsNotFound(): void
+    {
+        self::assertSame([200, ['results' => []]], $this->search(['menu_id' => $this->menuId, 'q' => 'a']));
+        self::assertSame(404, $this->search(['menu_id' => 9999, 'q' => 'about'])[0]);
     }
 }

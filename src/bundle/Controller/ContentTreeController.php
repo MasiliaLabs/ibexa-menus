@@ -13,6 +13,7 @@ use Masilia\Contracts\IbexaMenus\MenuService;
 use Masilia\IbexaMenus\Api\ContentTree;
 use Masilia\IbexaMenus\Api\ContentTreeNode;
 use Masilia\IbexaMenus\Api\MenuContents;
+use Masilia\IbexaMenus\Security\MenuAccess;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -35,6 +36,7 @@ final class ContentTreeController extends Controller
         private readonly ContentTree $tree,
         private readonly MenuContents $inMenu,
         private readonly MenuService $menus,
+        private readonly MenuAccess $access,
     ) {
     }
 
@@ -56,6 +58,9 @@ final class ContentTreeController extends Controller
 
         try {
             $menu = $menuId === null ? null : $this->menus->loadMenu($menuId);
+            if ($menu !== null && !$this->access->canView($menu)) {
+                return $this->error('forbidden', 'You may not see this menu.', Response::HTTP_FORBIDDEN);
+            }
             $locationId = $request->query->has('location_id') ? $request->query->getInt('location_id') : $this->tree->startLocation($menu?->rootLocationId);
             $page = $this->tree->page($locationId, $offset, $limit);
         } catch (MenuNotFound|NotFoundException $e) {
@@ -67,8 +72,8 @@ final class ContentTreeController extends Controller
         $present = $menu === null ? [] : array_flip($this->inMenu->inMenu($menu->id, array_map(static fn (ContentTreeNode $node): int => $node->contentId, $page->children)));
 
         return new JsonResponse([
-            'location' => $this->node($page->location, false),
-            'children' => array_map(fn (ContentTreeNode $node): array => $this->node($node, isset($present[$node->contentId])), $page->children),
+            'location' => self::node($page->location, false),
+            'children' => array_map(static fn (ContentTreeNode $node): array => self::node($node, isset($present[$node->contentId])), $page->children),
             'total' => $page->total,
             'offset' => $page->offset,
             'hasMore' => $page->hasMore(),
@@ -77,7 +82,7 @@ final class ContentTreeController extends Controller
     }
 
     /** @return array<string, mixed> */
-    private function node(ContentTreeNode $node, bool $inMenu): array
+    public static function node(ContentTreeNode $node, bool $inMenu): array
     {
         return [
             'locationId' => $node->locationId,

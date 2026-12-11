@@ -9,25 +9,24 @@ import { editHref } from './api';
 import type { Api } from './api';
 import { CreateMenuDialog } from './CreateMenuDialog';
 import { t } from './messages';
+import { menuScopeLabel } from './scopes';
 import type { ListData, MenuDto } from './types';
-import type { Udw } from './udw';
 
 interface MenuListProps {
     api: Api;
     data: ListData;
     editUrl: string;
-    udw: Udw;
     onChanged: () => void;
 }
 
-/** Whether a menu matches what was typed in the search box: its name, type or site root. */
+/** Whether a menu matches what was typed in the search box: its name, type, site or siteaccess. */
 export function matches(menu: MenuDto, label: string, query: string): boolean {
     const needle = query.trim().toLowerCase();
 
-    return needle === '' || [menu.name, label, menu.root?.name ?? ''].some((text) => text.toLowerCase().includes(needle));
+    return needle === '' || [menu.name, label, menu.scope ?? '', menu.root?.name ?? ''].some((text) => text.toLowerCase().includes(needle));
 }
 
-export function MenuList({ api, data, editUrl, udw, onChanged }: MenuListProps): React.ReactElement {
+export function MenuList({ api, data, editUrl, onChanged }: MenuListProps): React.ReactElement {
     const [query, setQuery] = useState('');
     const [type, setType] = useState('');
     const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
@@ -82,16 +81,14 @@ export function MenuList({ api, data, editUrl, udw, onChanged }: MenuListProps):
         },
         { key: 'type', header: t('column.type'), render: (menu) => (menu.type === null ? <Muted>{t('type.none')}</Muted> : labelOf(menu)) },
         {
-            key: 'root',
-            header: t('column.root'),
+            key: 'scope',
+            header: t('column.scope'),
             render: (menu) => {
-                if (menu.rootLocationId === null) {
-                    return <Muted>{t('root.none')}</Muted>;
-                }
+                const label = menuScopeLabel(menu, data.scopes, t);
 
-                return menu.root === null
-                    ? <Muted>{`#${menu.rootLocationId}`}</Muted>
-                    : <>{menu.root.name}{menu.root.path.length > 0 ? <><br /><Muted>{menu.root.path.join(' › ')}</Muted></> : null}</>;
+                return menu.scope === null && menu.rootLocationId === null ? <Muted>{label}</Muted> : (
+                    <>{label}{menu.root !== null ? <><br /><Muted>{menu.root.name}</Muted></> : null}</>
+                );
             },
         },
         { key: 'items', header: t('column.items'), center: true, render: (menu) => menu.itemCount },
@@ -102,7 +99,7 @@ export function MenuList({ api, data, editUrl, udw, onChanged }: MenuListProps):
             render: (menu) => (
                 <>
                     <IconButton icon="edit" label={t('action.edit', { name: menu.name })} onClick={() => window.location.assign(editHref(editUrl, menu.id))} />
-                    {data.canManage ? <IconButton icon="trash" label={t('action.delete', { name: menu.name })} onClick={() => ask([menu])} /> : null}
+                    {menu.canManage ? <IconButton icon="trash" label={t('action.delete', { name: menu.name })} onClick={() => ask([menu])} /> : null}
                 </>
             ),
         },
@@ -125,7 +122,7 @@ export function MenuList({ api, data, editUrl, udw, onChanged }: MenuListProps):
                 count={shown.length}
                 actions={data.canManage ? (
                     <>
-                        <Button type="secondary" icon="trash" disabled={selected.size === 0} onClick={() => ask(data.menus.filter((menu) => selected.has(String(menu.id))))}>{t('action.delete_selected')}</Button>
+                        <Button type="secondary" icon="trash" disabled={selected.size === 0} onClick={() => ask(data.menus.filter((menu) => menu.canManage && selected.has(String(menu.id))))}>{t('action.delete_selected')}</Button>
                         <Button type="primary" onClick={() => setCreating(true)}>{t('list.new')}</Button>
                     </>
                 ) : undefined}
@@ -141,7 +138,7 @@ export function MenuList({ api, data, editUrl, udw, onChanged }: MenuListProps):
                     : { info: t('list.none_found') }}
             />
 
-            {creating ? <CreateMenuDialog api={api} data={data} editUrl={editUrl} udw={udw} onClose={() => setCreating(false)} /> : null}
+            {creating ? <CreateMenuDialog api={api} data={data} editUrl={editUrl} onClose={() => setCreating(false)} /> : null}
             {pending !== null ? (
                 <ConfirmDialog
                     title={pending.length === 1 ? t('confirm.delete.title', { name: pending[0].name }) : t('confirm.delete.title_many', { count: pending.length })}

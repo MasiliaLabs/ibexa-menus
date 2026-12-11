@@ -16,6 +16,9 @@ interface ResolverContext
 
     public function siteAccess(): ?string;
 
+    /** @return ?int the root location of the tree of the current siteaccess */
+    public function rootLocationId(): ?int;
+
     /** @return ?int the id of the user who looks, null for the anonymous visitor (who all see the same menu) */
     public function userId(): ?int;
 

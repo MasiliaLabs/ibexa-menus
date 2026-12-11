@@ -18,8 +18,11 @@ use Masilia\Contracts\IbexaMenus\Value\LocalizedText;
  */
 final readonly class TreePlanner
 {
-    /** The longest a stored name can be: the column is a varchar(255) and holds the texts of all the languages as JSON. */
-    public const int MAX_STORED_LENGTH = 255;
+    /** The longest the name of an item can be, in each language (the column is a TEXT that holds all the languages as JSON). */
+    public const int MAX_NAME_LENGTH = 255;
+
+    /** The longest an address can be, in each language: what browsers and servers commonly take of a URL. */
+    public const int MAX_URL_LENGTH = 2048;
 
     /** @var list<string> */
     private const array TARGETS = ['_self', '_blank'];
@@ -87,14 +90,14 @@ final readonly class TreePlanner
     {
         $existing = $this->checkIdentity($draft, $path, $ancestors, $run);
 
-        $name = $this->storable($draft->name, $path.'.name', $run);
+        $name = $this->storable($draft->name, $path.'.name', $run, self::MAX_NAME_LENGTH);
         if ($draft->kind !== ItemKind::Content && $name->isEmpty()) {
             $run->problem($path.'.name', 'A name is required.');
         }
 
         $url = LocalizedText::empty();
         if ($draft->kind === ItemKind::Link) {
-            $url = $this->storable($draft->url, $path.'.url', $run);
+            $url = $this->storable($draft->url, $path.'.url', $run, self::MAX_URL_LENGTH);
             foreach ($url->toArray() as $language => $text) {
                 if (!$this->urls->isAllowed($text)) {
                     $run->problem(sprintf('%s.url.%s', $path, $language), 'The address must be a path or an anchor, or start with http://, https://, mailto: or tel:.');
@@ -199,8 +202,8 @@ final readonly class TreePlanner
         return $contentId;
     }
 
-    /** A text that can be stored: every language has its code, and what is stored fits the column. */
-    private function storable(LocalizedText $text, string $path, PlanRun $run): LocalizedText
+    /** A text that can be stored: every language has its code, and the text of each is no longer than `$max` characters. */
+    private function storable(LocalizedText $text, string $path, PlanRun $run, int $max): LocalizedText
     {
         $expanded = $text->expandedTo($this->languages);
         if (isset($expanded->toArray()[LocalizedText::ANY])) {
@@ -208,8 +211,10 @@ final readonly class TreePlanner
 
             return LocalizedText::empty();
         }
-        if (mb_strlen((string) $expanded->toStorage()) > self::MAX_STORED_LENGTH) {
-            $run->problem($path, sprintf('The texts of all the languages, as stored, are longer than %d characters.', self::MAX_STORED_LENGTH));
+        foreach ($expanded->toArray() as $language => $value) {
+            if (mb_strlen($value) > $max) {
+                $run->problem($path, sprintf('The text in %s is longer than %d characters.', $language, $max));
+            }
         }
 
         return $expanded;

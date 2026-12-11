@@ -34,6 +34,19 @@ final class Configuration extends SiteAccessAware\Configuration
             ->integerNode('cache_ttl')
                 ->info('Seconds a built menu stays in the cache; Ibexa also empties it when a content of the menu changes (0: no cache, the menu is built on every request)')
                 ->min(0)
+            ->end()
+            ->integerNode('history_size')
+                ->info('How many revisions of a menu are kept, to see what changed and to restore an earlier one (the baseline counts as one; 0: no history is kept)')
+                ->min(0)
+            ->end()
+            ->arrayNode('content_tree')
+                ->info('The content tree of the menu editor')
+                ->children()
+                    ->arrayNode('hidden_content_types')
+                        ->info('Content types left out of the content tree (identifiers): containers that only hold blocks, for example')
+                        ->scalarPrototype()->end()
+                    ->end()
+                ->end()
             ->end();
 
         return $tree;

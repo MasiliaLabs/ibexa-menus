@@ -105,11 +105,11 @@ final class TranslationsTest extends TestCase
         self::assertSame('Menu principal', $this->units('masilia_ibexa_menus', 'fr')['menu.type.main']);
     }
 
-    public function testThePolicyLabelsNameTheModuleAndItsTwoFunctions(): void
+    public function testThePolicyLabelsNameTheModuleAndItsThreeFunctions(): void
     {
         $keys = array_keys($this->units('forms', 'en'));
 
-        foreach (['role.policy.masilia_menu', 'role.policy.masilia_menu.view', 'role.policy.masilia_menu.manage'] as $key) {
+        foreach (['role.policy.masilia_menu', 'role.policy.masilia_menu.view', 'role.policy.masilia_menu.manage', 'role.policy.masilia_menu.place'] as $key) {
             self::assertContains($key, $keys);
         }
     }

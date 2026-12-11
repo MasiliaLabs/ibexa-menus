@@ -20,6 +20,7 @@ use Masilia\IbexaMenus\Persistence\Entity\LinkMenuItem;
 use Masilia\IbexaMenus\Persistence\Entity\Menu;
 use Masilia\IbexaMenus\Tests\Support\FixedLanguages;
 use Masilia\IbexaMenus\Tests\Support\InMemoryMenuRepository;
+use Masilia\IbexaMenus\Tests\Support\Installation;
 use Masilia\IbexaMenus\Tests\Support\RecordingInvalidator;
 use PHPUnit\Framework\TestCase;
 
@@ -32,7 +33,7 @@ final class DoctrineMenuServiceTest extends TestCase
     protected function setUp(): void
     {
         $this->repository = new InMemoryMenuRepository();
-        $this->service = new DoctrineMenuService($this->repository, new FixedLanguages(), new RecordingInvalidator($this->repository));
+        $this->service = new DoctrineMenuService($this->repository, new FixedLanguages(), new RecordingInvalidator($this->repository), Installation::scopes());
     }
 
     private function text(string $text): LocalizedText
@@ -84,6 +85,57 @@ final class DoctrineMenuServiceTest extends TestCase
 
         $this->expectException(VersionConflict::class);
         $this->service->saveTree($id, [$this->link('Mine')], $tree->version);
+    }
+
+    public function testSavingLocksTheMenuBeforeAnyRead(): void
+    {
+        [$id] = $this->seeded();
+        $version = $this->service->loadTree($id)->version;
+        $this->repository->log = [];
+
+        $this->service->saveTree($id, [$this->link('One')], $version);
+
+        // The row is taken first thing in the transaction: a plain read before it would fix the snapshot, and the version would be checked
+        // against what the menu was before another save that the lock waited for.
+        self::assertSame(['begin', 'lock:'.$id], \array_slice($this->repository->log, 0, 2));
+    }
+
+    public function testDeletingLocksTheMenuToo(): void
+    {
+        [$id] = $this->seeded();
+        $this->repository->log = [];
+
+        $this->service->deleteMenu($id);
+
+        self::assertSame(['begin', 'lock:'.$id], \array_slice($this->repository->log, 0, 2));
+    }
+
+    public function testReadingAndCreatingTakeNoLock(): void
+    {
+        [$id] = $this->seeded();
+        $this->repository->log = [];
+
+        $this->service->loadTree($id);
+        $this->service->createMenu(new MenuDraft('Footer', 'menu_footer', 62));
+
+        self::assertSame([], array_filter($this->repository->log, static fn (string $entry): bool => str_starts_with($entry, 'lock:')));
+    }
+
+    public function testATreeIsReadOnceAndAMenuIsOnlyCountedNeverHydrated(): void
+    {
+        [$id] = $this->seeded();
+
+        $this->repository->itemsRead = $this->repository->itemCounted = 0;
+        $tree = $this->service->loadTree($id);
+        self::assertSame([1, 0], [$this->repository->itemsRead, $this->repository->itemCounted], 'loadTree reads the items once and counts that list');
+        self::assertSame(\count($this->repository->items($this->repository->menu($id) ?? self::fail())), $tree->menu->itemCount);
+
+        $this->repository->itemsRead = $this->repository->itemCounted = 0;
+        $this->service->loadMenu($id);
+        $this->service->findMenu('main', 62);
+        $this->service->findMenuForScope('main', null);
+        self::assertSame(0, $this->repository->itemsRead, 'a menu is not loaded with its items just to count them');
+        self::assertSame(2, $this->repository->itemCounted);
     }
 
     public function testDeleteUnknownMenuThrows(): void
@@ -221,6 +273,102 @@ final class DoctrineMenuServiceTest extends TestCase
         self::assertSame(313, $result->tree->menu->rootLocationId);
         self::assertSame($transactions + 1, $this->repository->transactions, 'The header and the tree are written in one transaction.');
         self::assertContains('menus', $this->repository->log, 'The type and the site changed: the lookups by type and site are stale.');
+    }
+
+    public function testAMenuForASiteStoresItsScopeAndTakesTheRootOfTheSite(): void
+    {
+        // The root of the draft is not looked at: the scope says where the menu is, and the siteaccesses of the scope say the root.
+        $menu = $this->service->createMenu(new MenuDraft('Main', 'main', 9999, null, 'site_group'));
+
+        self::assertSame('site_group', $menu->scope);
+        self::assertSame(62, $menu->rootLocationId);
+        self::assertSame(62, $this->service->loadMenu($menu->id)->rootLocationId);
+    }
+
+    public function testAMenuForASiteaccessAndOneForItsSiteAreNotDuplicates(): void
+    {
+        $this->service->createMenu(new MenuDraft('Main', 'main', null, null, 'site_group'));
+        $this->service->createMenu(new MenuDraft('Main in Arabic', 'main', null, null, 'site_ar'));
+
+        self::assertSame('Main', $this->service->findMenuForScope('main', 'site_group')?->name);
+        self::assertSame('Main in Arabic', $this->service->findMenuForScope('main', 'site_ar')?->name);
+        self::assertNull($this->service->findMenuForScope('main', 'site_fr'));
+    }
+
+    public function testTwoMenusOfATypeForEverySiteAreRefused(): void
+    {
+        $this->service->createMenu(new MenuDraft('Main', 'main'));
+        // Another type for every site is not a duplicate.
+        $this->service->createMenu(new MenuDraft('Footer', 'footer'));
+
+        $this->expectException(DuplicateMenu::class);
+        $this->service->createMenu(new MenuDraft('Another main', 'main'));
+    }
+
+    public function testTwoMenusOfATypeForTheSameScopeAreRefused(): void
+    {
+        $this->service->createMenu(new MenuDraft('Main', 'main', null, null, 'site_group'));
+
+        $this->expectException(DuplicateMenu::class);
+        $this->expectExceptionMessage('"main" for "site_group"');
+        $this->service->createMenu(new MenuDraft('Another main', 'main', null, null, 'site_group'));
+    }
+
+    public function testAScopeThatDoesNotExistIsRefusedWithItsPath(): void
+    {
+        try {
+            $this->service->createMenu(new MenuDraft('Main', 'main', null, null, 'nothing_group'));
+            self::fail('The menu was accepted.');
+        } catch (InvalidMenu $e) {
+            self::assertSame('scope', $e->problems[0]->path);
+        }
+    }
+
+    public function testAMenuThatOnlyKnowsARootStillWorksAndAScopedOneOfTheSameSiteComesFirst(): void
+    {
+        $legacy = $this->service->createMenu(new MenuDraft('Legacy', 'main', 62));
+
+        self::assertNull($legacy->scope);
+        self::assertSame($legacy->id, $this->service->findMenu('main', 62)?->id);
+
+        $scoped = $this->service->createMenu(new MenuDraft('Scoped', 'main', null, null, 'site_group'));
+
+        self::assertSame($scoped->id, $this->service->findMenu('main', 62)?->id, 'A menu made for the site wins over a menu that only knows the root.');
+        self::assertNull($this->service->findMenuForScope('main', null), 'The menu of every site is a menu with neither scope nor root.');
+    }
+
+    public function testTheMenuOfEverySiteHasNeitherScopeNorRoot(): void
+    {
+        $menu = $this->service->createMenu(new MenuDraft('Everywhere', 'main'));
+
+        self::assertNull($menu->scope);
+        self::assertNull($menu->rootLocationId);
+        self::assertSame($menu->id, $this->service->findMenuForScope('main', null)?->id);
+    }
+
+    public function testChangingTheScopeInTheHeaderMovesTheRootAndStalesTheLookups(): void
+    {
+        [$id] = $this->seeded();
+        $this->repository->log = [];
+        $version = $this->service->loadTree($id)->version;
+
+        $result = $this->service->saveTree($id, [$this->link('Only')], $version, new MenuDraft('Main', 'main', null, null, 'mattcch_group'));
+
+        self::assertSame('mattcch_group', $result->tree->menu->scope);
+        self::assertSame(795, $result->tree->menu->rootLocationId);
+        self::assertContains('menus', $this->repository->log, 'The site changed: the lookups by type and site are stale.');
+        self::assertNotSame($version, $result->tree->version, 'The scope is part of what a menu is: the version moves with it.');
+    }
+
+    public function testAHeaderWithoutScopeAndRootMakesTheMenuOneOfEverySite(): void
+    {
+        $menu = $this->service->createMenu(new MenuDraft('Main', 'main', null, null, 'site_group'));
+        $tree = $this->service->loadTree($menu->id);
+
+        $result = $this->service->saveTree($menu->id, [], $tree->version, new MenuDraft('Main', 'main'));
+
+        self::assertNull($result->tree->menu->scope);
+        self::assertNull($result->tree->menu->rootLocationId);
     }
 
     public function testAHeaderThatClashesWithAnotherMenuIsRefused(): void

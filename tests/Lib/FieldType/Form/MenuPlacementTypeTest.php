@@ -6,6 +6,7 @@ namespace Masilia\IbexaMenus\Tests\Lib\FieldType\Form;
 
 use Ibexa\ContentForms\Data\Content\ContentCreateData;
 use Ibexa\Contracts\Core\Repository\LocationService;
+use Ibexa\Contracts\Core\Repository\PermissionResolver;
 use Masilia\Contracts\IbexaMenus\Value\Placement;
 use Masilia\IbexaMenus\FieldType\MenuItem\Form\EditContextReader;
 use Masilia\IbexaMenus\FieldType\MenuItem\Form\MenuPlacementType;
@@ -16,6 +17,7 @@ use Masilia\IbexaMenus\Placement\ItemLabels;
 use Masilia\IbexaMenus\Tests\Support\FakeContentSummaries;
 use Masilia\IbexaMenus\Tests\Support\FixedAffectedMenus;
 use Masilia\IbexaMenus\Tests\Support\MenusFixture;
+use Masilia\IbexaMenus\Tests\Support\Permissions;
 use PHPUnit\Framework\TestCase;
 use stdClass;
 use Symfony\Component\Form\Extension\Core\Type\FormType;
@@ -36,7 +38,7 @@ final class MenuPlacementTypeTest extends TestCase
         $type = new MenuPlacementType(
             new ValueConverter(),
             new EditContextReader($this->createStub(LocationService::class)),
-            new PlacementOptions($this->fixture->service, new FixedAffectedMenus(), new ItemLabels(new FakeContentSummaries())),
+            new PlacementOptions($this->fixture->service, new FixedAffectedMenus(), new ItemLabels(new FakeContentSummaries()), Permissions::all($this->createStub(PermissionResolver::class))),
         );
 
         return Forms::createFormFactoryBuilder()->addType($type)->getFormFactory();

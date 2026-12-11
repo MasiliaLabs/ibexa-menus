@@ -2,6 +2,4 @@
 export interface Udw {
     /** A page for an item */
     content: Record<string, unknown>;
-    /** The root of a menu */
-    root: Record<string, unknown>;
 }

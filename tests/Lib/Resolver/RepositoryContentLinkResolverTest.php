@@ -12,6 +12,7 @@ use Ibexa\Core\Repository\Values\Content\Location;
 use Masilia\IbexaMenus\Resolver\RepositoryContentLinkResolver;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\AbstractLogger;
+use RuntimeException;
 use Stringable;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 
@@ -19,6 +20,12 @@ final class RepositoryContentLinkResolverTest extends TestCase
 {
     /** @var list<string> */
     private array $logged = [];
+
+    private int $singleReads = 0;
+
+    private int $batchReads = 0;
+
+    private bool $batchFails = false;
 
     private function info(int $id, int $status = ContentInfo::STATUS_PUBLISHED, bool $hidden = false, ?int $mainLocationId = null): ContentInfo
     {
@@ -33,11 +40,28 @@ final class RepositoryContentLinkResolverTest extends TestCase
     {
         $contents = $this->createStub(ContentService::class);
         $contents->method('loadContentInfoList')->willReturn($infos);
-        $contents->method('loadVersionInfo')->willReturnCallback(function (ContentInfo $info) use ($names): VersionInfo {
+        $version = function (ContentInfo $info) use ($names): VersionInfo {
             $version = $this->createStub(VersionInfo::class);
             $version->method('getName')->willReturnCallback(static fn (?string $language = null): ?string => $names !== null ? $names($info->id, $language) : null);
 
             return $version;
+        };
+        $contents->method('loadVersionInfo')->willReturnCallback(function (ContentInfo $info) use ($version): VersionInfo {
+            ++$this->singleReads;
+
+            return $version($info);
+        });
+        $contents->method('loadVersionInfoListByContentInfo')->willReturnCallback(function (array $infos) use ($version): array {
+            ++$this->batchReads;
+            if ($this->batchFails) {
+                throw new RuntimeException('the batch is down');
+            }
+            $found = [];
+            foreach ($infos as $info) {
+                $found[$info->id] = $version($info);
+            }
+
+            return $found;
         });
 
         $locations = $this->createStub(LocationService::class);
@@ -128,5 +152,33 @@ final class RepositoryContentLinkResolverTest extends TestCase
     public function testNothingIsAskedForNoContent(): void
     {
         self::assertSame([], $this->resolver([])->find([], ['fre-FR'], null));
+    }
+
+    public function testTheNamesOfAllThePagesAreReadInOneCall(): void
+    {
+        $infos = [1 => $this->info(1), 2 => $this->info(2), 3 => $this->info(3)];
+
+        $links = $this->resolver($infos, [], static fn (int $id, ?string $language): ?string => sprintf('Name %d %s', $id, $language))->find([1, 2, 3], ['eng-GB'], null);
+
+        self::assertSame(['Name 1 eng-GB', 'Name 2 eng-GB', 'Name 3 eng-GB'], array_map(static fn ($link): string => $link->name, array_values($links)));
+        self::assertSame([1, 0], [$this->batchReads, $this->singleReads]);
+    }
+
+    public function testNothingIsReadForPagesThatAreLeftOut(): void
+    {
+        $this->resolver([1 => $this->info(1, hidden: true)])->find([1], ['eng-GB'], null);
+
+        self::assertSame([0, 0], [$this->batchReads, $this->singleReads]);
+    }
+
+    public function testWhenTheBatchFailsEachPageReadsItsOwnNameAndTheFailureIsLogged(): void
+    {
+        $this->batchFails = true;
+
+        $links = $this->resolver([1 => $this->info(1), 2 => $this->info(2)], [], static fn (int $id): string => 'Own '.$id)->find([1, 2], ['eng-GB'], null);
+
+        self::assertSame(['Own 1', 'Own 2'], array_map(static fn ($link): string => $link->name, array_values($links)));
+        self::assertSame(2, $this->singleReads);
+        self::assertNotSame([], array_filter($this->logged, static fn (string $line): bool => str_contains($line, 'one by one')));
     }
 }

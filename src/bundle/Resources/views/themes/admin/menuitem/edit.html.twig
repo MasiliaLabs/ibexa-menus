@@ -2,7 +2,8 @@
 The field of a menuitem in the form of a content: a place for the widget (a React app, `field/` of the package, added to the scripts of the
 edit page) and the input that holds what it chooses: the placements, as JSON. Without the script, the input keeps what was stored.
 
-`placement_options` is what the widget offers: the menus of the places the content is under, their items, where the content is now.
+`placement_options` is what the widget offers: the menus of the places the content is under (the items only of those the content is in:
+the others are fetched when ticked, from `data-menu-url`, whose last id is 0), where the content is now.
 #}
 {% block ezplatform_fieldtype_menuitem_widget %}
     {# The type is hidden, so the form draws no label of its own. #}
@@ -10,6 +11,7 @@ edit page) and the input that holds what it chooses: the placements, as JSON. Wi
     {% if placement_options is not null %}
         <div class="masilia-menu-placement"
              data-input="{{ id }}"
+             data-menu-url="{{ path('masilia.ibexa_menus.api.placement', { id: 0 }) }}"
              data-options="{{ placement_options|json_encode|e('html_attr') }}"></div>
     {% endif %}
     <input type="hidden" id="{{ id }}" name="{{ full_name }}" value="{{ value }}">

@@ -82,6 +82,47 @@ $transition: ibexa.$ibexa-admin-transition-duration ibexa.$ibexa-admin-transitio
     }
 }
 
+.masilia-menus-history {
+    display: flex;
+    flex-direction: column;
+    gap: calculateRem(8px);
+
+    &__table {
+        width: 100%;
+        border-collapse: collapse;
+
+        th,
+        td {
+            padding: calculateRem(6px) calculateRem(12px);
+            text-align: left;
+            vertical-align: middle;
+            border-bottom: calculateRem(1px) solid ibexa.$ibexa-color-light;
+        }
+
+        th {
+            font-weight: 600;
+        }
+
+        tr[aria-current='true'] td {
+            font-weight: 600;
+        }
+    }
+
+    &__action {
+        text-align: right;
+    }
+
+    // The header of the actions column is for screen readers only.
+    &__sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+    }
+}
+
 .masilia-menus-tree {
     margin: 0;
     padding: 0;
@@ -102,6 +143,29 @@ $transition: ibexa.$ibexa-admin-transition-duration ibexa.$ibexa-admin-transitio
     &__hint {
         margin: 0 0 calculateRem(8px);
         padding: 0 calculateRem(8px);
+    }
+
+    &__search {
+        margin: 0 calculateRem(8px) calculateRem(8px);
+    }
+}
+
+.masilia-menus-search {
+    margin: 0;
+    padding: 0 calculateRem(8px);
+    list-style: none;
+
+    &__row {
+        display: flex;
+        align-items: center;
+        gap: calculateRem(8px);
+        padding: calculateRem(6px) 0;
+        border-bottom: calculateRem(1px) solid ibexa.$ibexa-color-light;
+        cursor: grab;
+    }
+
+    &__add {
+        font-weight: 600;
     }
 }
 

@@ -10,13 +10,14 @@ use Masilia\Contracts\IbexaMenus\MenuService;
 use Masilia\Contracts\IbexaMenus\Value\Menu;
 use Masilia\IbexaMenus\Api\TreeMapper;
 use Masilia\IbexaMenus\Language\Languages;
+use Masilia\IbexaMenus\Security\MenuAccess;
 
 /** @internal */
 final class MenuListCapability extends AbstractMenuCapability
 {
-    public function __construct(MenuService $menus, Languages $languages, private readonly TreeMapper $mapper)
+    public function __construct(MenuService $menus, Languages $languages, MenuAccess $access, private readonly TreeMapper $mapper)
     {
-        parent::__construct($menus, $languages);
+        parent::__construct($menus, $languages, $access);
     }
 
     public function name(): string
@@ -26,13 +27,14 @@ final class MenuListCapability extends AbstractMenuCapability
 
     public function summary(): string
     {
-        return 'List the menus of the site (id, name, type, root location, number of items).';
+        return 'List the menus of the sites (id, name, type, scope, root location, number of items).';
     }
 
     public function description(): string
     {
-        return 'Lists the menus: the header, footer or other navigation of the sites. Each has an id, which the other menu.* capabilities take, '
-            .'a type (main, footer…), the root location of the site it belongs to (null: every site) and its number of items. '
+        return 'Lists the menus you may see: the header, footer or other navigation of the sites. Each has an id, which the other menu.* capabilities take, '
+            .'a type (main, footer…), a scope (the site or the siteaccess it is for; null: every site), the root location that follows from it '
+            .'and its number of items. '
             .'Pass type to keep one type. To see the items of a menu, use menu.tree.';
     }
 
@@ -67,7 +69,7 @@ final class MenuListCapability extends AbstractMenuCapability
     public function execute(array $arguments): CapabilityResult
     {
         $type = isset($arguments['type']) ? (string) $arguments['type'] : null;
-        $menus = array_values(array_filter($this->menus->listMenus(), static fn (Menu $menu): bool => $type === null || $menu->type === $type));
+        $menus = array_values(array_filter($this->menus->listMenus(), fn (Menu $menu): bool => ($type === null || $menu->type === $type) && $this->access->canView($menu)));
 
         return CapabilityResult::ok(
             sprintf('%d menu(s).', \count($menus)),

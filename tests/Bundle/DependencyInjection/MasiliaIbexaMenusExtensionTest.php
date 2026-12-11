@@ -58,6 +58,8 @@ final class MasiliaIbexaMenusExtensionTest extends TestCase
 
         self::assertSame([], $container->getParameter('masilia_ibexa_menus.default.menu_types'));
         self::assertSame(86400, $container->getParameter('masilia_ibexa_menus.default.cache_ttl'));
+        self::assertSame(20, $container->getParameter('masilia_ibexa_menus.default.history_size'), 'twenty revisions of a menu are kept unless a site says otherwise');
+        self::assertSame(['hidden_content_types' => []], $container->getParameter('masilia_ibexa_menus.default.content_tree'), 'the content tree leaves nothing out unless a site says so');
     }
 
     public function testTheMenusOfBlocksComeFromThePackageUnlessTheProjectSaysNo(): void
@@ -95,14 +97,14 @@ final class MasiliaIbexaMenusExtensionTest extends TestCase
         self::assertTrue($container->getDefinition(RepositoryMenuCacheSubscriber::class)->isAutoconfigured());
     }
 
-    public function testTheUniversalDiscoveryWidgetOffersAnyContentAndTheContainersForTheRoot(): void
+    public function testTheUniversalDiscoveryWidgetOffersAnyContent(): void
     {
         $container = new ContainerBuilder();
         (new MasiliaIbexaMenusExtension())->prepend($container);
 
         $widget = $this->ibexaConfig($container)['system']['default']['universal_discovery_widget_module']['configuration'];
         self::assertFalse($widget['masilia_menu_content']['containers_only']);
-        self::assertTrue($widget['masilia_menu_root']['containers_only']);
+        self::assertArrayNotHasKey('masilia_menu_root', $widget, 'a menu is for a site, no longer for a location: nothing picks a root');
         self::assertFalse($widget['masilia_menu_content']['multiple']);
     }
 
@@ -146,10 +148,10 @@ final class MasiliaIbexaMenusExtensionTest extends TestCase
         self::assertTrue($container->getDefinition(Type::class)->isAutowired(), 'A service with a parent does not get the defaults.');
     }
 
-    public function testThePoliciesOfTheModuleAreViewAndManage(): void
+    public function testThePoliciesOfTheModuleAreViewManageAndPlaceAndEachCanBeLimitedToSiteaccesses(): void
     {
         $policies = Yaml::parseFile(__DIR__.'/../../../src/bundle/Resources/config/policies.yaml');
 
-        self::assertSame(['masilia_menu' => ['view' => null, 'manage' => null]], $policies);
+        self::assertSame(['masilia_menu' => ['view' => ['SiteAccess'], 'manage' => ['SiteAccess'], 'place' => ['SiteAccess']]], $policies);
     }
 }

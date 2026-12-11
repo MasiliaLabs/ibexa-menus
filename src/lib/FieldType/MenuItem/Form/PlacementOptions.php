@@ -11,10 +11,12 @@ use Masilia\Contracts\IbexaMenus\Value\Menu;
 use Masilia\Contracts\IbexaMenus\Value\MenuTree;
 use Masilia\IbexaMenus\HttpCache\AffectedMenus;
 use Masilia\IbexaMenus\Placement\ItemLabels;
+use Masilia\IbexaMenus\Security\MenuAccess;
 
 /**
  * What the field of a menu shows an editor, for a content that is being edited: the menus it may be put in (those of the sites it is under,
- * those of every site, and those it is in already), the items of each, and where the content is in them now. The widget (React) reads it
+ * those of every site, and those it is in already; only those the user may place a page in, and, read-only, the ones the page is in already
+ * but the user may not place in), the items of each, and where the content is in them now. The widget (React) reads it
  * as JSON.
  *
  * @internal
@@ -25,41 +27,70 @@ final readonly class PlacementOptions
         private MenuService $menus,
         private AffectedMenus $affected,
         private ItemLabels $labels,
+        private MenuAccess $access,
     ) {
     }
 
-    /** @return array{editable: bool, language: string, label: string, menus: list<array<string, mixed>>, current: list<array<string, int|null>>} */
+    /**
+     * The menus come **without their items**, except those the page is in already (shown at once): the widget asks for the items of a menu
+     * when the editor ticks it ({@see forMenu()}), so that a form does not carry the trees of every menu of the site.
+     *
+     * @return array{editable: bool, language: string, label: string, parentContentIds: list<int>, menus: list<array<string, mixed>>, current: list<array<string, int|null>>}
+     */
     public function build(EditContext $context): array
     {
-        $trees = [];
-        foreach ($this->available($context) as $menu) {
-            $trees[] = $this->menus->loadTree($menu->id);
-        }
-
-        $items = [];
-        foreach ($trees as $tree) {
-            array_push($items, ...$tree->items);
-        }
-        $labels = $this->labels->of($items, [$context->language]);
-
         $parentContentIds = array_map(static fn (ParentLocation $parent): int => $parent->contentId, $context->parents);
+        $already = array_flip($context->contentId === null ? [] : $this->affected->byContent([$context->contentId]));
 
         $menus = [];
         $current = [];
-        foreach ($trees as $tree) {
-            $menus[] = [
-                'id' => $tree->menu->id,
-                'name' => $tree->menu->name,
-                'items' => $this->nodes($tree->items, $labels),
-                // Under the page that holds this one in the site, when the menu has it: where an editor expects a child page to be.
-                'defaultParents' => $this->itemsOfContents($tree->items, $parentContentIds),
-            ];
+        foreach ($this->available($context) as $menu) {
+            if (!isset($already[$menu->id])) {
+                $menus[] = ['id' => $menu->id, 'name' => $menu->name, 'items' => [], 'defaultParents' => [], 'editable' => $this->access->canPlace($menu), 'loaded' => false];
+                continue;
+            }
+            $tree = $this->menus->loadTree($menu->id);
+            $menus[] = $this->described($tree, $context->language, $parentContentIds);
             if ($context->contentId !== null) {
                 $this->collect($tree, $tree->items, null, $context->contentId, $current);
             }
         }
 
-        return ['editable' => $context->mainLanguage, 'language' => $context->language, 'label' => $context->label, 'menus' => $menus, 'current' => $current];
+        return ['editable' => $context->mainLanguage, 'language' => $context->language, 'label' => $context->label, 'parentContentIds' => $parentContentIds, 'menus' => $menus, 'current' => $current];
+    }
+
+    /**
+     * One menu with its items, for the widget that asks for it when the menu is ticked. The caller has checked that the user may see or
+     * place in the menu.
+     *
+     * @param list<int> $parentContentIds the contents the page is (or will be) under: the menu's items for them are where a child page is expected
+     *
+     * @return array<string, mixed>
+     */
+    public function forMenu(Menu $menu, string $language, array $parentContentIds): array
+    {
+        return $this->described($this->menus->loadTree($menu->id), $language, $parentContentIds);
+    }
+
+    /**
+     * @param list<int> $parentContentIds
+     *
+     * @return array<string, mixed>
+     */
+    private function described(MenuTree $tree, string $language, array $parentContentIds): array
+    {
+        $labels = $this->labels->of($tree->items, [$language]);
+
+        return [
+            'id' => $tree->menu->id,
+            'name' => $tree->menu->name,
+            'items' => $this->nodes($tree->items, $labels),
+            // Under the page that holds this one in the site, when the menu has it: where an editor expects a child page to be.
+            'defaultParents' => $this->itemsOfContents($tree->items, $parentContentIds),
+            // A menu the page is in, but that the user may not place pages in, is shown and cannot be changed (the sync refuses it too).
+            'editable' => $this->access->canPlace($tree->menu),
+            'loaded' => true,
+        ];
     }
 
     /** @return list<Menu> by name */
@@ -74,7 +105,8 @@ final readonly class PlacementOptions
 
         $found = array_values(array_filter(
             $this->menus->listMenus(),
-            static fn (Menu $menu): bool => $menu->rootLocationId === null || isset($roots[$menu->rootLocationId]) || isset($already[$menu->id]),
+            fn (Menu $menu): bool => ($menu->rootLocationId === null || isset($roots[$menu->rootLocationId]) || isset($already[$menu->id]))
+                && (isset($already[$menu->id]) ? $this->access->canView($menu) : $this->access->canPlace($menu)),
         ));
         usort($found, static fn (Menu $a, Menu $b): int => [mb_strtolower($a->name), $a->id] <=> [mb_strtolower($b->name), $b->id]);
 

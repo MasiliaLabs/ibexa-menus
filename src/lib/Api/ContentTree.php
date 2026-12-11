@@ -22,4 +22,13 @@ interface ContentTree
      * @throws UnauthorizedException when the user cannot read it
      */
     public function page(int $locationId, int $offset, int $limit): ContentTreePage;
+
+    /**
+     * The pages under a location whose name has the text in it (the pages that can go in a menu, hidden ones marked), as the current user.
+     *
+     * @return list<ContentTreeNode>
+     *
+     * @throws NotFoundException when the location does not exist
+     */
+    public function search(int $locationId, string $text, int $limit): array;
 }

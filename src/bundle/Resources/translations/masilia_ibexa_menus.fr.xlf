@@ -77,11 +77,6 @@
         <target>Type</target>
         <note>key: column.type</note>
       </trans-unit>
-      <trans-unit id="column.root" resname="column.root">
-        <source>column.root</source>
-        <target>Racine du site</target>
-        <note>key: column.root</note>
-      </trans-unit>
       <trans-unit id="column.items" resname="column.items">
         <source>column.items</source>
         <target>Éléments</target>
@@ -91,11 +86,6 @@
         <source>column.actions</source>
         <target>Actions</target>
         <note>key: column.actions</note>
-      </trans-unit>
-      <trans-unit id="root.none" resname="root.none">
-        <source>root.none</source>
-        <target>Tous les sites</target>
-        <note>key: root.none</note>
       </trans-unit>
       <trans-unit id="type.none" resname="type.none">
         <source>type.none</source>
@@ -207,20 +197,55 @@
         <target>À quoi le site utilise le menu : le menu principal, le pied de page…</target>
         <note>key: field.type.hint</note>
       </trans-unit>
-      <trans-unit id="field.root" resname="field.root">
-        <source>field.root</source>
-        <target>Racine du site</target>
-        <note>key: field.root</note>
+      <trans-unit id="column.scope" resname="column.scope">
+        <source>column.scope</source>
+        <target>Site</target>
+        <note>key: column.scope</note>
       </trans-unit>
-      <trans-unit id="field.root.hint" resname="field.root.hint">
-        <source>field.root.hint</source>
-        <target>Le menu s’affiche sur le site qui commence ici. Laissez vide pour tous les sites.</target>
-        <note>key: field.root.hint</note>
+      <trans-unit id="scope.all" resname="scope.all">
+        <source>scope.all</source>
+        <target>Tous les sites</target>
+        <note>key: scope.all</note>
       </trans-unit>
-      <trans-unit id="field.root.title" resname="field.root.title">
-        <source>field.root.title</source>
-        <target>Choisir la racine du site</target>
-        <note>key: field.root.title</note>
+      <trans-unit id="scope.site" resname="scope.site">
+        <source>scope.site</source>
+        <target>Site « %name% » (%siteaccesses%)</target>
+        <note>key: scope.site</note>
+      </trans-unit>
+      <trans-unit id="scope.siteaccess" resname="scope.siteaccess">
+        <source>scope.siteaccess</source>
+        <target>Seulement le siteaccess « %name% »</target>
+        <note>key: scope.siteaccess</note>
+      </trans-unit>
+      <trans-unit id="scope.legacy" resname="scope.legacy">
+        <source>scope.legacy</source>
+        <target>Emplacement %root% (pas encore un site)</target>
+        <note>key: scope.legacy</note>
+      </trans-unit>
+      <trans-unit id="scope.unknown" resname="scope.unknown">
+        <source>scope.unknown</source>
+        <target>« %name% » (n’est plus un site)</target>
+        <note>key: scope.unknown</note>
+      </trans-unit>
+      <trans-unit id="scope.keep_root" resname="scope.keep_root">
+        <source>scope.keep_root</source>
+        <target>Garder l’emplacement %root% (aucun site ne l’a)</target>
+        <note>key: scope.keep_root</note>
+      </trans-unit>
+      <trans-unit id="field.scope" resname="field.scope">
+        <source>field.scope</source>
+        <target>Site</target>
+        <note>key: field.scope</note>
+      </trans-unit>
+      <trans-unit id="field.scope.hint" resname="field.scope.hint">
+        <source>field.scope.hint</source>
+        <target>Où le menu s’affiche : tous les sites, un site, ou seulement l’un de ses siteaccess. Un menu pour un siteaccess prend la place du menu de son site à cet endroit.</target>
+        <note>key: field.scope.hint</note>
+      </trans-unit>
+      <trans-unit id="field.scope.hint_legacy" resname="field.scope.hint_legacy">
+        <source>field.scope.hint_legacy</source>
+        <target>Ce menu appartient à un emplacement, pas à un site. L’enregistrer lui donne le site choisi ici.</target>
+        <note>key: field.scope.hint_legacy</note>
       </trans-unit>
       <trans-unit id="field.picker.choose" resname="field.picker.choose">
         <source>field.picker.choose</source>
@@ -567,6 +592,21 @@
         <target>Les menus se règlent dans la langue principale de la page. Modifiez cette langue pour les changer.</target>
         <note>key: field.read_only</note>
       </trans-unit>
+      <trans-unit id="field.menu_read_only" resname="field.menu_read_only">
+        <source>field.menu_read_only</source>
+        <target>Vous ne pouvez pas placer de pages dans ce menu : la place de cette page y reste telle quelle.</target>
+        <note>key: field.menu_read_only</note>
+      </trans-unit>
+      <trans-unit id="field.loading" resname="field.loading">
+        <source>field.loading</source>
+        <target>Chargement du menu…</target>
+        <note>key: field.loading</note>
+      </trans-unit>
+      <trans-unit id="field.load_failed" resname="field.load_failed">
+        <source>field.load_failed</source>
+        <target>Le menu n’a pas pu être chargé.</target>
+        <note>key: field.load_failed</note>
+      </trans-unit>
       <trans-unit id="placement.none" resname="placement.none">
         <source>placement.none</source>
         <target>Cette page n’est dans aucun menu.</target>
@@ -631,6 +671,151 @@
         <source>field.this_page</source>
         <target>Cette page</target>
         <note>key: field.this_page</note>
+      </trans-unit>
+      <trans-unit id="editor.history" resname="editor.history">
+        <source>editor.history</source>
+        <target>Historique</target>
+        <note>key: editor.history</note>
+      </trans-unit>
+      <trans-unit id="history.load_failed" resname="history.load_failed">
+        <source>history.load_failed</source>
+        <target>L’historique n’a pas pu être chargé.</target>
+        <note>key: history.load_failed</note>
+      </trans-unit>
+      <trans-unit id="history.empty" resname="history.empty">
+        <source>history.empty</source>
+        <target>Rien n’a été enregistré depuis le début de l’historique.</target>
+        <note>key: history.empty</note>
+      </trans-unit>
+      <trans-unit id="history.when" resname="history.when">
+        <source>history.when</source>
+        <target>Quand</target>
+        <note>key: history.when</note>
+      </trans-unit>
+      <trans-unit id="history.who" resname="history.who">
+        <source>history.who</source>
+        <target>Qui</target>
+        <note>key: history.who</note>
+      </trans-unit>
+      <trans-unit id="history.what" resname="history.what">
+        <source>history.what</source>
+        <target>Ce qui a changé</target>
+        <note>key: history.what</note>
+      </trans-unit>
+      <trans-unit id="history.current" resname="history.current">
+        <source>history.current</source>
+        <target>Actuel</target>
+        <note>key: history.current</note>
+      </trans-unit>
+      <trans-unit id="history.baseline" resname="history.baseline">
+        <source>history.baseline</source>
+        <target>Le menu avant le début de l’historique</target>
+        <note>key: history.baseline</note>
+      </trans-unit>
+      <trans-unit id="history.added" resname="history.added">
+        <source>history.added</source>
+        <target>%count% ajouté(s)</target>
+        <note>key: history.added</note>
+      </trans-unit>
+      <trans-unit id="history.removed" resname="history.removed">
+        <source>history.removed</source>
+        <target>%count% retiré(s)</target>
+        <note>key: history.removed</note>
+      </trans-unit>
+      <trans-unit id="history.moved" resname="history.moved">
+        <source>history.moved</source>
+        <target>%count% déplacé(s)</target>
+        <note>key: history.moved</note>
+      </trans-unit>
+      <trans-unit id="history.changed" resname="history.changed">
+        <source>history.changed</source>
+        <target>%count% modifié(s)</target>
+        <note>key: history.changed</note>
+      </trans-unit>
+      <trans-unit id="history.header" resname="history.header">
+        <source>history.header</source>
+        <target>réglages modifiés</target>
+        <note>key: history.header</note>
+      </trans-unit>
+      <trans-unit id="history.user_unknown" resname="history.user_unknown">
+        <source>history.user_unknown</source>
+        <target>Utilisateur %id%</target>
+        <note>key: history.user_unknown</note>
+      </trans-unit>
+      <trans-unit id="history.restore" resname="history.restore">
+        <source>history.restore</source>
+        <target>Restaurer</target>
+        <note>key: history.restore</note>
+      </trans-unit>
+      <trans-unit id="history.restore.title" resname="history.restore.title">
+        <source>history.restore.title</source>
+        <target>Restaurer le menu tel qu’il était le %when% ?</target>
+        <note>key: history.restore.title</note>
+      </trans-unit>
+      <trans-unit id="history.restore.text" resname="history.restore.text">
+        <source>history.restore.text</source>
+        <target>Les éléments du menu reviennent à cet état. C’est une modification comme une autre : elle est enregistrée aussi, vous pourrez donc revenir à l’état actuel. Les réglages du menu (nom, type, site) ne changent pas.</target>
+        <note>key: history.restore.text</note>
+      </trans-unit>
+      <trans-unit id="history.restore.save_first" resname="history.restore.save_first">
+        <source>history.restore.save_first</source>
+        <target>Enregistrez ou annulez vos modifications pour restaurer un état antérieur.</target>
+        <note>key: history.restore.save_first</note>
+      </trans-unit>
+      <trans-unit id="history.restored" resname="history.restored">
+        <source>history.restored</source>
+        <target>Le menu a été restauré.</target>
+        <note>key: history.restored</note>
+      </trans-unit>
+      <trans-unit id="content.search" resname="content.search">
+        <source>content.search</source>
+        <target>Chercher une page…</target>
+        <note>key: content.search</note>
+      </trans-unit>
+      <trans-unit id="content.search.clear" resname="content.search.clear">
+        <source>content.search.clear</source>
+        <target>Effacer la recherche</target>
+        <note>key: content.search.clear</note>
+      </trans-unit>
+      <trans-unit id="content.search.none" resname="content.search.none">
+        <source>content.search.none</source>
+        <target>Aucune page de ce site n’a ceci dans son nom.</target>
+        <note>key: content.search.none</note>
+      </trans-unit>
+      <trans-unit id="content.search.failed" resname="content.search.failed">
+        <source>content.search.failed</source>
+        <target>La recherche a échoué.</target>
+        <note>key: content.search.failed</note>
+      </trans-unit>
+      <trans-unit id="content.search.add" resname="content.search.add">
+        <source>content.search.add</source>
+        <target>Ajouter « %name% » au menu</target>
+        <note>key: content.search.add</note>
+      </trans-unit>
+      <trans-unit id="editor.export" resname="editor.export">
+        <source>editor.export</source>
+        <target>Exporter</target>
+        <note>key: editor.export</note>
+      </trans-unit>
+      <trans-unit id="editor.export.title" resname="editor.export.title">
+        <source>editor.export.title</source>
+        <target>Télécharger le menu en fichier que la console importe (masilia:menus:import)</target>
+        <note>key: editor.export.title</note>
+      </trans-unit>
+      <trans-unit id="editor.broken.title" resname="editor.broken.title">
+        <source>editor.broken.title</source>
+        <target>%count% élément(s) pointent vers une page supprimée ou masquée.</target>
+        <note>key: editor.broken.title</note>
+      </trans-unit>
+      <trans-unit id="editor.broken.text" resname="editor.broken.text">
+        <source>editor.broken.text</source>
+        <target>Les visiteurs ne les voient pas. Affichez le premier pour le changer ou le retirer.</target>
+        <note>key: editor.broken.text</note>
+      </trans-unit>
+      <trans-unit id="editor.broken.show" resname="editor.broken.show">
+        <source>editor.broken.show</source>
+        <target>Afficher le premier</target>
+        <note>key: editor.broken.show</note>
       </trans-unit>
     </body>
   </file>

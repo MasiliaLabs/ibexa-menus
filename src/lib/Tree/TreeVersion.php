@@ -18,7 +18,7 @@ final class TreeVersion
     public static function of(Menu $menu, array $items): string
     {
         return sha1(json_encode([
-            'menu' => [$menu->name, $menu->type, $menu->rootLocationId],
+            'menu' => [$menu->name, $menu->type, $menu->rootLocationId, $menu->scope],
             'items' => self::items($items),
         ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
     }

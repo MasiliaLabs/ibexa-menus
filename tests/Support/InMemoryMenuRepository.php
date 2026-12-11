@@ -7,6 +7,7 @@ namespace Masilia\IbexaMenus\Tests\Support;
 use LogicException;
 use Masilia\IbexaMenus\Persistence\Entity\Menu;
 use Masilia\IbexaMenus\Persistence\Entity\MenuItem;
+use Masilia\IbexaMenus\Persistence\Entity\MenuRevision;
 use Masilia\IbexaMenus\Persistence\MenuRepository;
 use ReflectionProperty;
 
@@ -23,6 +24,9 @@ final class InMemoryMenuRepository implements MenuRepository
     /** @var list<MenuItem> */
     private array $items = [];
 
+    /** @var list<MenuRevision> */
+    private array $revisions = [];
+
     /** @var list<Menu|MenuItem> */
     private array $added = [];
 
@@ -35,6 +39,11 @@ final class InMemoryMenuRepository implements MenuRepository
     public array $log = [];
 
     public int $transactions = 0;
+
+    /** How many times the items of a menu were read whole, and how many times they were only counted. */
+    public int $itemsRead = 0;
+
+    public int $itemCounted = 0;
 
     public function menus(): array
     {
@@ -66,6 +75,13 @@ final class InMemoryMenuRepository implements MenuRepository
         return null;
     }
 
+    public function menuForUpdate(int $id): ?Menu
+    {
+        $this->log[] = 'lock:'.$id;
+
+        return $this->menu($id);
+    }
+
     public function menuByRemoteId(string $remoteId): ?Menu
     {
         foreach ($this->menus as $menu) {
@@ -80,7 +96,7 @@ final class InMemoryMenuRepository implements MenuRepository
     public function menuByTypeAndRoot(string $type, int $rootLocationId): ?Menu
     {
         foreach ($this->menus as $menu) {
-            if ($menu->type() === $type && $menu->rootLocationId() === $rootLocationId) {
+            if ($menu->type() === $type && $menu->rootLocationId() === $rootLocationId && $menu->scope() === null) {
                 return $menu;
             }
         }
@@ -88,9 +104,69 @@ final class InMemoryMenuRepository implements MenuRepository
         return null;
     }
 
+    public function menuByTypeAndScope(string $type, ?string $scope): ?Menu
+    {
+        foreach ($this->menus as $menu) {
+            if ($menu->type() === $type && $menu->scope() === $scope && ($scope !== null || $menu->rootLocationId() === null)) {
+                return $menu;
+            }
+        }
+
+        return null;
+    }
+
+    public function itemCount(Menu $menu): int
+    {
+        ++$this->itemCounted;
+
+        return \count(array_filter($this->items, static fn (MenuItem $item): bool => $item->menu() === $menu));
+    }
+
     public function items(Menu $menu): array
     {
+        ++$this->itemsRead;
+
         return array_values(array_filter($this->items, static fn (MenuItem $item): bool => $item->menu() === $menu));
+    }
+
+    public function revisionRows(Menu $menu): array
+    {
+        $rows = [];
+        foreach (array_reverse($this->revisions) as $revision) {
+            if ($revision->menu() === $menu) {
+                $rows[] = ['id' => (int) $revision->id(), 'createdAt' => $revision->createdAt(), 'userId' => $revision->userId(), 'version' => $revision->version(), 'summary' => $revision->summary()];
+            }
+        }
+
+        return $rows;
+    }
+
+    public function revisionIds(Menu $menu): array
+    {
+        return array_column($this->revisionRows($menu), 'id');
+    }
+
+    public function revision(int $id): ?MenuRevision
+    {
+        foreach ($this->revisions as $revision) {
+            if ($revision->id() === $id) {
+                return $revision;
+            }
+        }
+
+        return null;
+    }
+
+    public function addRevision(MenuRevision $revision): void
+    {
+        (new ReflectionProperty(MenuRevision::class, 'id'))->setValue($revision, $this->nextId++);
+        $this->revisions[] = $revision;
+        $this->log[] = 'revision:'.$revision->id();
+    }
+
+    public function removeRevisions(Menu $menu, ?array $ids): void
+    {
+        $this->revisions = array_values(array_filter($this->revisions, static fn (MenuRevision $revision): bool => $revision->menu() !== $menu || ($ids !== null && !\in_array($revision->id(), $ids, true))));
     }
 
     public function itemRemoteIdTaken(string $remoteId): bool

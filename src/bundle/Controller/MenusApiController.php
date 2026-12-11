@@ -15,12 +15,20 @@ use Masilia\Contracts\IbexaMenus\Exception\MenuNotFound;
 use Masilia\Contracts\IbexaMenus\Exception\VersionConflict;
 use Masilia\Contracts\IbexaMenus\MenuService;
 use Masilia\Contracts\IbexaMenus\Value\Menu;
+use Masilia\Contracts\IbexaMenus\Value\MenuDraft;
 use Masilia\Contracts\IbexaMenus\Value\MenuTree;
 use Masilia\Contracts\IbexaMenus\Value\Problem;
 use Masilia\IbexaMenus\Api\ContentSummaries;
 use Masilia\IbexaMenus\Api\LocationSummary;
 use Masilia\IbexaMenus\Api\TreeMapper;
+use Masilia\IbexaMenus\Exchange\MenuExporter;
+use Masilia\IbexaMenus\History\MenuHistory;
+use Masilia\IbexaMenus\History\RevisionInfo;
+use Masilia\IbexaMenus\History\RevisionNotFound;
 use Masilia\IbexaMenus\Language\Languages;
+use Masilia\IbexaMenus\Scope\ScopeChoice;
+use Masilia\IbexaMenus\Scope\Scopes;
+use Masilia\IbexaMenus\Security\MenuAccess;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -29,7 +37,8 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * What the scripts of the menus page ask for, as JSON: the list of the menus, a menu with its tree, and the writes (create, save the
- * tree, delete). Seen with masilia_menu/view, changed with masilia_menu/manage. A write carries the CSRF token of the page in the
+ * tree, delete). Seen with masilia_menu/view, changed with masilia_menu/manage; both can be limited to siteaccesses, so each menu is
+ * checked (see MenuAccess): the list holds the menus the user may see, and a menu they may not change is refused with a 403. A write carries the CSRF token of the page in the
  * X-CSRF-Token header (see CsrfTokenSubscriber). The answers to a refused write are an `error` and the `problems` with their paths.
  *
  * @internal
@@ -47,6 +56,10 @@ final class MenusApiController extends Controller
         private readonly LanguageService $languageService,
         private readonly ConfigResolverInterface $config,
         private readonly TranslatorInterface $translator,
+        private readonly Scopes $scopes,
+        private readonly MenuAccess $access,
+        private readonly MenuHistory $history,
+        private readonly MenuExporter $exporter,
     ) {
     }
 
@@ -59,7 +72,7 @@ final class MenusApiController extends Controller
     #[Route('', name: self::ROUTE_PREFIX.'list', methods: ['GET'])]
     public function list(): JsonResponse
     {
-        $menus = $this->menus->listMenus();
+        $menus = array_values(array_filter($this->menus->listMenus(), $this->access->canView(...)));
 
         $configured = (array) $this->config->getParameter('menu_types', 'masilia_ibexa_menus');
         $labels = [];
@@ -77,13 +90,25 @@ final class MenusApiController extends Controller
             $types[] = ['id' => $type, 'label' => $this->translator->trans($label, [], 'masilia_ibexa_menus')];
         }
 
-        $roots = $this->contents->locations(array_values(array_filter(array_map(static fn (Menu $menu): ?int => $menu->rootLocationId, $menus), static fn (?int $id): bool => $id !== null)));
+        $choices = $this->scopes->choices();
+        $roots = $this->contents->locations(array_values(array_unique(array_filter(
+            [...array_map(static fn (Menu $menu): ?int => $menu->rootLocationId, $menus), ...array_map(static fn (ScopeChoice $choice): ?int => $choice->root, $choices)],
+            static fn (?int $id): bool => $id !== null,
+        ))));
 
         return new JsonResponse([
-            'menus' => array_map(fn (Menu $menu): array => $this->mapper->menu($menu, $menu->rootLocationId === null ? null : ($roots[$menu->rootLocationId] ?? null)), $menus),
+            'menus' => array_map(fn (Menu $menu): array => $this->menuArray($menu, $menu->rootLocationId === null ? null : ($roots[$menu->rootLocationId] ?? null)), $menus),
+            'scopes' => array_map(fn (ScopeChoice $choice): array => [
+                'id' => $choice->id,
+                'canCreate' => $this->access->canCreate($choice->id),
+                'kind' => $choice->kind->value,
+                'site' => $choice->site,
+                'siteaccesses' => $choice->siteaccesses,
+                'root' => $choice->root === null || !isset($roots[$choice->root]) ? null : ['id' => $roots[$choice->root]->id, 'name' => $roots[$choice->root]->name],
+            ], $choices),
             'types' => $types,
             'languages' => $this->editorLanguages(),
-            'canManage' => $this->isGranted(new Attribute('masilia_menu', 'manage')),
+            'canManage' => $this->access->mayManage(),
         ]);
     }
 
@@ -91,10 +116,12 @@ final class MenusApiController extends Controller
     public function load(int $id): JsonResponse
     {
         try {
-            return new JsonResponse($this->treeResponse($id));
+            $tree = $this->menus->loadTree($id);
         } catch (MenuNotFound $e) {
             return $this->notFound($e);
         }
+
+        return $this->access->canView($tree->menu) ? new JsonResponse($this->treeToArray($tree)) : $this->forbidden();
     }
 
     #[Route('', name: self::ROUTE_PREFIX.'create', methods: ['POST'])]
@@ -107,14 +134,18 @@ final class MenusApiController extends Controller
         }
 
         try {
-            $menu = $this->menus->createMenu($this->mapper->header($body));
+            $draft = $this->mapper->header($body);
+            if (!$this->mayPlaceMenuFor($draft)) {
+                return $this->forbidden();
+            }
+            $menu = $this->menus->createMenu($draft);
         } catch (InvalidMenu $e) {
             return $this->invalid('invalid_menu', $e);
         } catch (DuplicateMenu $e) {
             return $this->duplicate($e);
         }
 
-        return new JsonResponse(['menu' => $this->mapper->menu($menu, $this->rootOf($menu))], Response::HTTP_CREATED);
+        return new JsonResponse(['menu' => $this->menuArray($menu, $this->rootOf($menu))], Response::HTTP_CREATED);
     }
 
     #[Route('/{id}', name: self::ROUTE_PREFIX.'save', requirements: ['id' => '\d+'], methods: ['PUT'])]
@@ -127,7 +158,15 @@ final class MenusApiController extends Controller
         }
 
         try {
+            $current = $this->menus->loadMenu($id);
+            if (!$this->access->canManage($current)) {
+                return $this->forbidden();
+            }
             $header = \array_key_exists('menu', $body) ? $this->mapper->header($body['menu']) : null;
+            // A menu given to another scope is a menu made for it: the user needs the right there too.
+            if ($header !== null && !$this->sameScope($current, $header) && !$this->mayPlaceMenuFor($header)) {
+                return $this->forbidden();
+            }
             $result = $this->menus->saveTree($id, $this->mapper->drafts($body['items'] ?? null), $body['version'], $header);
         } catch (MenuNotFound $e) {
             return $this->notFound($e);
@@ -147,6 +186,9 @@ final class MenusApiController extends Controller
     {
         $this->denyAccessUnlessGranted(new Attribute('masilia_menu', 'manage'));
         try {
+            if (!$this->access->canManage($this->menus->loadMenu($id))) {
+                return $this->forbidden();
+            }
             $this->menus->deleteMenu($id);
         } catch (MenuNotFound $e) {
             return $this->notFound($e);
@@ -155,10 +197,117 @@ final class MenusApiController extends Controller
         return new Response(null, Response::HTTP_NO_CONTENT);
     }
 
-    /** @return array<string, mixed> */
-    private function treeResponse(int $id): array
+    /** The menu as a file for another environment (the document of `masilia:menus:export`, `masilia-menus/1`), whose import stays on the console. */
+    #[Route('/{id}/export', name: self::ROUTE_PREFIX.'export', requirements: ['id' => '\d+'], methods: ['GET'])]
+    public function export(int $id): Response
     {
-        return $this->treeToArray($this->menus->loadTree($id));
+        try {
+            $menu = $this->menus->loadMenu($id);
+            if (!$this->access->canView($menu)) {
+                return $this->forbidden();
+            }
+            $document = $this->exporter->export([$id])->document;
+        } catch (MenuNotFound $e) {
+            return $this->notFound($e);
+        }
+
+        $response = new JsonResponse($document, Response::HTTP_OK, [], false);
+        $response->setEncodingOptions(\JSON_PRETTY_PRINT | \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES);
+        $name = trim((string) preg_replace('/[^a-z0-9]+/', '-', strtolower($menu->type ?? $menu->name)), '-');
+        $response->headers->set('Content-Disposition', 'attachment; filename="menu-'.($name === '' ? (string) $id : $name).'-'.$id.'.json"');
+
+        return $response;
+    }
+
+    /** What was saved in the menu, newest first: who, when, and what changed (what the History panel of the editor lists). */
+    #[Route('/{id}/revisions', name: self::ROUTE_PREFIX.'revisions', requirements: ['id' => '\d+'], methods: ['GET'])]
+    public function revisions(int $id): JsonResponse
+    {
+        try {
+            if (!$this->access->canView($this->menus->loadMenu($id))) {
+                return $this->forbidden();
+            }
+            $revisions = $this->history->revisions($id);
+        } catch (MenuNotFound $e) {
+            return $this->notFound($e);
+        }
+
+        return new JsonResponse(['revisions' => array_map(static fn (RevisionInfo $revision): array => [
+            'id' => $revision->id,
+            'createdAt' => $revision->createdAt->format(\DATE_ATOM),
+            'userId' => $revision->userId,
+            'userName' => $revision->userName,
+            'summary' => $revision->summary,
+            'baseline' => $revision->baseline,
+            'current' => $revision->current,
+        ], $revisions)]);
+    }
+
+    /** Puts the items of an earlier revision back, as a save over the `version` that the editor read (the settings of the menu stay as they are). */
+    #[Route('/{id}/revisions/{revision}/restore', name: self::ROUTE_PREFIX.'restore', requirements: ['id' => '\d+', 'revision' => '\d+'], methods: ['POST'])]
+    public function restore(Request $request, int $id, int $revision): JsonResponse
+    {
+        $this->denyAccessUnlessGranted(new Attribute('masilia_menu', 'manage'));
+        $body = $this->body($request);
+        if (!\is_array($body) || !\is_string($body['version'] ?? null) || $body['version'] === '') {
+            return $this->error('invalid_json', 'The body must be a JSON object with the "version" that the menu was read with.', Response::HTTP_BAD_REQUEST);
+        }
+
+        try {
+            if (!$this->access->canManage($this->menus->loadMenu($id))) {
+                return $this->forbidden();
+            }
+            $result = $this->history->restore($id, $revision, $body['version']);
+        } catch (MenuNotFound $e) {
+            return $this->notFound($e);
+        } catch (RevisionNotFound $e) {
+            return $this->error('not_found', $e->getMessage(), Response::HTTP_NOT_FOUND);
+        } catch (VersionConflict $e) {
+            return $this->error('version_conflict', $e->getMessage(), Response::HTTP_CONFLICT);
+        } catch (InvalidMenu $e) {
+            return $this->invalid('invalid_tree', $e);
+        }
+
+        return new JsonResponse($this->treeToArray($result->tree) + ['idMap' => (object) $result->idMap]);
+    }
+
+    /**
+     * A menu as the page reads it: with what the user may do with it, and the site that a menu of before the scopes would be given.
+     *
+     * @return array<string, mixed>
+     */
+    private function menuArray(Menu $menu, ?LocationSummary $root): array
+    {
+        return $this->mapper->menu($menu, $root) + ['suggestedScope' => $this->suggestedScope($menu), 'canManage' => $this->access->canManage($menu)];
+    }
+
+    /** Whether the user may make a menu like this one: for its scope (a menu of before the scopes counts as one for every site). */
+    private function mayPlaceMenuFor(MenuDraft $draft): bool
+    {
+        return $this->access->canCreate($draft->scope);
+    }
+
+    private function sameScope(Menu $menu, MenuDraft $draft): bool
+    {
+        return $draft->scope === $menu->scope && ($draft->scope !== null || $draft->rootLocationId === $menu->rootLocationId);
+    }
+
+    private function forbidden(): JsonResponse
+    {
+        return $this->error('forbidden', 'You may not do this with this menu.', Response::HTTP_FORBIDDEN);
+    }
+
+    /**
+     * For a menu of before the scopes (a root, no scope): the one site that has this root, which saving the menu would give it.
+     */
+    private function suggestedScope(Menu $menu): ?string
+    {
+        if ($menu->scope !== null || $menu->rootLocationId === null) {
+            return null;
+        }
+        $sites = $this->scopes->sitesOfRoot($menu->rootLocationId);
+
+        return \count($sites) === 1 ? $sites[0] : null;
     }
 
     /** @return array<string, mixed> */
@@ -166,7 +315,10 @@ final class MenusApiController extends Controller
     {
         $contents = $this->contents->find(TreeMapper::contentIds($tree->items));
 
-        return $this->mapper->tree($tree, $this->languages->codes(), $contents, $this->rootOf($tree->menu));
+        $data = $this->mapper->tree($tree, $this->languages->codes(), $contents, $this->rootOf($tree->menu));
+        $data['menu'] = $this->menuArray($tree->menu, $this->rootOf($tree->menu));
+
+        return $data;
     }
 
     private function rootOf(Menu $menu): ?LocationSummary

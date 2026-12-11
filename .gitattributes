@@ -8,3 +8,4 @@
 /phpstan-baseline.neon export-ignore
 /src/bundle/Resources/public/admin/test-hooks export-ignore
 *.test.ts export-ignore
+/src/bundle/Resources/public/admin/tsconfig.json export-ignore

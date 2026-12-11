@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { Alert, ConfirmDialog, DropdownField, FormStack, Muted, Notice, Section, Spinner, TextField, UdwPicker } from '@masilia-admin-kit';
-import type { PickedView } from '@masilia-admin-kit';
+import { Alert, ConfirmDialog, DropdownField, FormStack, Muted, Notice, Section, Spinner, TextField } from '@masilia-admin-kit';
 import { messageFor, notify, openUdw, udwHost } from '@masilia-admin-kit/lib';
 import type { FieldProblem } from '@masilia-admin-kit/lib';
 import { Button } from '@masilia-admin-kit/ids';
@@ -10,13 +9,15 @@ import { isVersionConflict } from './api';
 import type { Api } from './api';
 import { ContentTree } from './ContentTree';
 import type { DraggedPage } from './contentTree';
+import { HistoryPanel } from './HistoryPanel';
 import { ItemPanel } from './ItemPanel';
 import { t } from './messages';
 import { MenuTree } from './MenuTree';
 import type { RowAction } from './MenuTree';
-import { addNode, count, createNode, descendantCount, displayName, dropMove, dropPages, find, fromApi, indent, keyAfterSave, moveBy, nodeAtPath, outdent, removeNode, signature, toPayload, updateNode, validate } from './tree';
+import { addNode, ancestorKeys, brokenItems, count, createNode, descendantCount, displayName, dropMove, dropPages, find, fromApi, indent, keyAfterSave, moveBy, nodeAtPath, outdent, removeNode, signature, toPayload, updateNode, validate } from './tree';
 import type { DropPlace, Issue } from './tree';
-import type { Kind, ListData, MenuHeader, MenuNode, TreeData } from './types';
+import { headerOf, scopeOptions, scopeValue, withScope } from './scopes';
+import type { Kind, ListData, MenuDto, MenuHeader, MenuNode, TreeData } from './types';
 import type { Udw } from './udw';
 
 interface MenuEditorProps {
@@ -29,7 +30,6 @@ interface MenuEditorProps {
 
 interface Loaded {
     version: string;
-    root: PickedView | null;
 }
 
 /** The keys of the items that have something under them: a menu opens with all of them open. */
@@ -42,8 +42,8 @@ export function MenuEditor({ api, menuId, data, listUrl, udw }: MenuEditorProps)
     const [loaded, setLoaded] = useState<Loaded | null>(null);
     const [loadFailed, setLoadFailed] = useState(false);
     const [nodes, setNodes] = useState<readonly MenuNode[]>([]);
-    const [header, setHeader] = useState<MenuHeader>({ name: '', type: null, rootLocationId: null });
-    const [rootView, setRootView] = useState<PickedView | null>(null);
+    const [header, setHeader] = useState<MenuHeader>({ name: '', type: null, scope: null, rootLocationId: null });
+    const [menu, setMenu] = useState<MenuDto | null>(null);
     const [baseline, setBaseline] = useState('');
     const [selected, setSelected] = useState<string | null>(null);
     const [expanded, setExpanded] = useState<string[]>([]);
@@ -54,17 +54,16 @@ export function MenuEditor({ api, menuId, data, listUrl, udw }: MenuEditorProps)
     const [attempted, setAttempted] = useState(false);
     const [removing, setRemoving] = useState<string | null>(null);
     const sequence = useRef(0);
-    const canManage = data.canManage;
 
     const apply = useCallback((tree: TreeData, keepSelected: string | null): void => {
         const next = fromApi(tree.items);
         setExpanded(withChildren(next));
-        const nextHeader = { name: tree.menu.name, type: tree.menu.type, rootLocationId: tree.menu.rootLocationId };
+        const nextHeader = headerOf(tree.menu);
         setNodes(next);
         setHeader(nextHeader);
-        setRootView(tree.menu.root === null ? null : { id: tree.menu.root.id, name: tree.menu.root.name, path: tree.menu.root.path });
+        setMenu(tree.menu);
         setBaseline(signature(next, nextHeader));
-        setLoaded({ version: tree.version, root: null });
+        setLoaded({ version: tree.version });
         setSelected(keepSelected !== null && find(next, keepSelected) !== null ? keepSelected : null);
     }, []);
 
@@ -82,6 +81,7 @@ export function MenuEditor({ api, menuId, data, listUrl, udw }: MenuEditorProps)
         void load();
     }, [load]);
 
+    const canManage = menu !== null && menu.canManage;
     const dirty = loaded !== null && signature(nodes, header) !== baseline;
 
     // What is not saved is not lost by a click on a link or a closed tab without a word.
@@ -97,6 +97,7 @@ export function MenuEditor({ api, menuId, data, listUrl, udw }: MenuEditorProps)
         return () => window.removeEventListener('beforeunload', warn);
     }, [dirty]);
 
+    const broken = useMemo(() => brokenItems(nodes), [nodes]);
     const issues = useMemo(() => validate(nodes), [nodes]);
     const headerInvalid = header.name.trim() === '';
     const issuesByKey = useMemo(() => {
@@ -159,6 +160,16 @@ export function MenuEditor({ api, menuId, data, listUrl, udw }: MenuEditorProps)
             title: t('editor.udw.title'),
             onConfirm: (picked) => add('content', parentKey, { content: { id: picked.contentId, name: picked.name, locationId: picked.id, available: true, hidden: false } }),
         }, (type, props) => React.createElement(type as React.ComponentType<Record<string, unknown>>, props));
+    };
+
+    /** The first item whose page is gone or hidden is opened and selected. */
+    const showBroken = (): void => {
+        const first = broken[0];
+        if (first === undefined) {
+            return;
+        }
+        setExpanded((current) => [...new Set([...current, ...ancestorKeys(nodes, first.key)])]);
+        setSelected(first.key);
     };
 
     const act = (key: string, action: RowAction): void => {
@@ -283,6 +294,14 @@ export function MenuEditor({ api, menuId, data, listUrl, udw }: MenuEditorProps)
                     <ul>{otherProblems.map((problem) => <li key={`${problem.path}:${problem.message}`}>{unattached(problem)}</li>)}</ul>
                 </Alert>
             ) : null}
+            {broken.length > 0 ? (
+                <Alert
+                    type="warning"
+                    title={t('editor.broken.title', { count: broken.length })}
+                    subtitle={t('editor.broken.text')}
+                    actions={<Button type="secondary" size="small" onClick={showBroken}>{t('editor.broken.show')}</Button>}
+                />
+            ) : null}
             {attempted && issues.length > 0 ? <Alert type="error" title={t('editor.issues', { count: new Set(issues.map((issue) => issue.key)).size })} /> : null}
 
             <Section title={t('editor.settings')} open={headerProblems.length > 0 || (attempted && headerInvalid)}>
@@ -306,42 +325,52 @@ export function MenuEditor({ api, menuId, data, listUrl, udw }: MenuEditorProps)
                         error={messageFor(headerProblems, 'menu.type')}
                         onChange={(type) => setHeader({ ...header, type: type === '' ? null : type })}
                     />
-                    <UdwPicker
-                        label={t('field.root')}
-                        hint={t('field.root.hint')}
-                        config={udw.root}
-                        title={t('field.root.title')}
-                        value={header.rootLocationId === null ? null : (rootView ?? { id: header.rootLocationId, name: `#${header.rootLocationId}`, path: [] })}
+                    <DropdownField
+                        label={t('field.scope')}
+                        hint={menu !== null && menu.scope === null && menu.rootLocationId !== null ? t('field.scope.hint_legacy') : t('field.scope.hint')}
+                        value={scopeValue(header)}
+                        options={scopeOptions(data.scopes, menu, t)}
                         disabled={!canManage}
-                        error={messageFor(headerProblems, 'menu.rootLocationId')}
-                        chooseLabel={t('field.picker.choose')}
-                        changeLabel={t('field.picker.change')}
-                        clearLabel={t('field.picker.clear')}
-                        emptyLabel={t('field.picker.empty')}
-                        unavailableLabel={t('field.picker.unavailable')}
-                        onPick={(picked) => {
-                            setHeader({ ...header, rootLocationId: picked.id });
-                            setRootView({ id: picked.id, name: picked.name, path: [] });
-                        }}
-                        onClear={() => setHeader({ ...header, rootLocationId: null })}
+                        error={messageFor(headerProblems, 'menu.scope')}
+                        onChange={(value) => setHeader(withScope(header, value, menu?.rootLocationId ?? null))}
                     />
                 </FormStack>
             </Section>
 
+            <Section title={t('editor.history')} open={false}>
+                <HistoryPanel
+                    api={api}
+                    menuId={menuId}
+                    version={loaded.version}
+                    canManage={canManage}
+                    dirty={dirty}
+                    onRestored={(restored) => {
+                        apply(restored, null);
+                        setProblems([]);
+                        setConflict(false);
+                        setAttempted(false);
+                    }}
+                    onConflict={() => setConflict(true)}
+                />
+            </Section>
+
             <div className="masilia-menus-editor__bar">
                 <h2 className="masilia-menus-editor__heading">{t('editor.items')} <Muted>({count(nodes)})</Muted></h2>
-                {canManage ? (
-                    <div className="masilia-menus-editor__actions">
-                        <Button type="secondary" size="small" icon="link" onClick={() => add('link', null)}>{t('editor.add_link')}</Button>
-                        <Button type="secondary" size="small" icon="folder" onClick={() => add('container', null)}>{t('editor.add_group')}</Button>
-                        <Button type="secondary" size="small" icon="file-text" onClick={() => addContent(null)}>{t('editor.add_content')}</Button>
-                    </div>
-                ) : null}
+                <div className="masilia-menus-editor__actions">
+                    <a className="ibexa-btn ibexa-btn--secondary ibexa-btn--small" href={api.exportUrl(menuId)} title={t('editor.export.title')}>{t('editor.export')}</a>
+                    {canManage ? (
+                        <>
+                            <Button type="secondary" size="small" icon="link" onClick={() => add('link', null)}>{t('editor.add_link')}</Button>
+                            <Button type="secondary" size="small" icon="folder" onClick={() => add('container', null)}>{t('editor.add_group')}</Button>
+                            <Button type="secondary" size="small" icon="file-text" onClick={() => addContent(null)}>{t('editor.add_content')}</Button>
+                        </>
+                    ) : null}
+                </div>
             </div>
 
             <div className="masilia-menus-editor__body">
                 <aside className="masilia-menus-editor__content">
-                    <ContentTree api={api} menuId={menuId} menuNodes={nodes} saved={!dirty} canManage={canManage} />
+                    <ContentTree api={api} menuId={menuId} menuNodes={nodes} saved={!dirty} canManage={canManage} onAddPage={(page) => addPages([page], { parentKey: null, index: null })} />
                 </aside>
                 <div className="masilia-menus-editor__tree">
                     <MenuTree

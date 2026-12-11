@@ -35,7 +35,7 @@ abstract class MenuItem
     #[ORM\Column(type: 'integer')]
     private ?int $id = null;
 
-    #[ORM\Column(name: 'name', type: 'string', length: 255, nullable: true)]
+    #[ORM\Column(name: 'name', type: 'text', length: 65535, nullable: true)]
     private ?string $name = null;
 
     // longtext: the address of a link can be long; "content:<id>" for a content (kept next to content_id, which is what is searched).

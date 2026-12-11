@@ -16,6 +16,17 @@ services:
             $prefix: '%ibexa.core.persistence.cache.tag_prefix%'
             $patterns: '%ibexa.core.persistence.cache.tag_patterns%'
 
+    # What a menu is for: a site (a siteaccess group), one siteaccess, or every site; read from the siteaccesses that Ibexa knows.
+    Masilia\IbexaMenus\Scope\SiteAccessScopes:
+        arguments:
+            $adminGroup: '%admin_group_name%'
+    Masilia\IbexaMenus\Scope\Scopes:
+        alias: Masilia\IbexaMenus\Scope\SiteAccessScopes
+
+    Masilia\IbexaMenus\Security\IbexaMenuAccess: ~
+    Masilia\IbexaMenus\Security\MenuAccess:
+        alias: Masilia\IbexaMenus\Security\IbexaMenuAccess
+
     Masilia\IbexaMenus\Language\RepositoryLanguages: ~
     Masilia\IbexaMenus\Language\Languages:
         alias: Masilia\IbexaMenus\Language\RepositoryLanguages
@@ -23,6 +34,19 @@ services:
     Masilia\IbexaMenus\Persistence\DoctrineMenuRepository: ~
     Masilia\IbexaMenus\Persistence\MenuRepository:
         alias: Masilia\IbexaMenus\Persistence\DoctrineMenuRepository
+
+    # The history of each menu: written with each save, in the same transaction (what is kept: the setting `history_size`).
+    Masilia\IbexaMenus\History\ConfigHistorySettings: ~
+    Masilia\IbexaMenus\History\HistorySettings:
+        alias: Masilia\IbexaMenus\History\ConfigHistorySettings
+    Masilia\IbexaMenus\History\RepositoryRevisionAuthors: ~
+    Masilia\IbexaMenus\History\RevisionAuthors:
+        alias: Masilia\IbexaMenus\History\RepositoryRevisionAuthors
+    Masilia\IbexaMenus\History\RepositoryRevisionRecorder: ~
+    Masilia\IbexaMenus\History\RevisionRecorder:
+        alias: Masilia\IbexaMenus\History\RepositoryRevisionRecorder
+
+    Masilia\IbexaMenus\History\MenuHistory: ~
 
     Masilia\IbexaMenus\Persistence\DoctrineMenuService: ~
     Masilia\Contracts\IbexaMenus\MenuService:

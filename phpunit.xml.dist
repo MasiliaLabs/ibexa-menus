@@ -11,6 +11,11 @@
             <directory>tests</directory>
         </testsuite>
     </testsuites>
+    <php>
+        <!-- The integration tests import the core schema of Ibexa and its fixtures: never into the database of an environment. -->
+        <env name="DATABASE_URL" value="sqlite://:memory:" force="true"/>
+        <env name="SEARCH_ENGINE" value="legacy" force="true"/>
+    </php>
     <source>
         <include>
             <directory suffix=".php">src</directory>

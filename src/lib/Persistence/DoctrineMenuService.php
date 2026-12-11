@@ -16,12 +16,15 @@ use Masilia\Contracts\IbexaMenus\Value\MenuTree;
 use Masilia\Contracts\IbexaMenus\Value\Problem;
 use Masilia\Contracts\IbexaMenus\Value\SaveResult;
 use Masilia\IbexaMenus\Cache\MenuCacheInvalidator;
+use Masilia\IbexaMenus\History\NoRevisions;
+use Masilia\IbexaMenus\History\RevisionRecorder;
 use Masilia\IbexaMenus\Language\Languages;
 use Masilia\IbexaMenus\Persistence\Entity\ContainerMenuItem;
 use Masilia\IbexaMenus\Persistence\Entity\ContentMenuItem;
 use Masilia\IbexaMenus\Persistence\Entity\LinkMenuItem;
 use Masilia\IbexaMenus\Persistence\Entity\Menu as MenuEntity;
 use Masilia\IbexaMenus\Persistence\Entity\MenuItem;
+use Masilia\IbexaMenus\Scope\Scopes;
 use Masilia\IbexaMenus\Tree\PlannedItem;
 use Masilia\IbexaMenus\Tree\TreePlanner;
 use Masilia\IbexaMenus\Tree\TreeVersion;
@@ -38,6 +41,8 @@ final readonly class DoctrineMenuService implements MenuService
         private MenuRepository $repository,
         private Languages $languages,
         private MenuCacheInvalidator $caches,
+        private Scopes $scopes,
+        private RevisionRecorder $history = new NoRevisions(),
     ) {
     }
 
@@ -55,21 +60,33 @@ final readonly class DoctrineMenuService implements MenuService
     {
         $menu = $this->find($id);
 
-        return $this->contract($menu, \count($this->repository->items($menu)));
+        return $this->contract($menu, $this->repository->itemCount($menu));
     }
 
     public function loadMenuByRemoteId(string $remoteId): Menu
     {
         $menu = $this->repository->menuByRemoteId($remoteId) ?? throw MenuNotFound::withRemoteId($remoteId);
 
-        return $this->contract($menu, \count($this->repository->items($menu)));
+        return $this->contract($menu, $this->repository->itemCount($menu));
     }
 
     public function findMenu(string $type, int $rootLocationId): ?Menu
     {
-        $menu = $this->repository->menuByTypeAndRoot($type, $rootLocationId);
+        // The menu of a site that has this root, if one was made for it; else the menu that only knows the root.
+        $menu = null;
+        foreach ($this->scopes->sitesOfRoot($rootLocationId) as $site) {
+            $menu ??= $this->repository->menuByTypeAndScope($type, $site);
+        }
+        $menu ??= $this->repository->menuByTypeAndRoot($type, $rootLocationId);
 
-        return $menu === null ? null : $this->contract($menu, \count($this->repository->items($menu)));
+        return $menu === null ? null : $this->contract($menu, $this->repository->itemCount($menu));
+    }
+
+    public function findMenuForScope(string $type, ?string $scope): ?Menu
+    {
+        $menu = $this->repository->menuByTypeAndScope($type, $scope);
+
+        return $menu === null ? null : $this->contract($menu, $this->repository->itemCount($menu));
     }
 
     public function createMenu(MenuDraft $draft): Menu
@@ -80,7 +97,7 @@ final readonly class DoctrineMenuService implements MenuService
         }
 
         $menu = $this->repository->transactional(function () use ($draft): MenuEntity {
-            $menu = new MenuEntity($draft->name, $draft->type, $draft->rootLocationId, $draft->remoteId);
+            $menu = new MenuEntity($draft->name, $draft->type, $this->rootOf($draft), $draft->remoteId, $draft->scope);
             $this->repository->add($menu);
             $this->repository->flush();
 
@@ -94,8 +111,9 @@ final readonly class DoctrineMenuService implements MenuService
     public function deleteMenu(int $id): void
     {
         $this->repository->transactional(function () use ($id): void {
-            $menu = $this->find($id);
+            $menu = $this->findForUpdate($id);
             $items = $this->repository->items($menu);
+            $this->history->forget($menu);
 
             // Items point to their parent and to the menu, and nothing cascades: the groups are let go of first, so that the rows
             // can be removed in any order.
@@ -115,8 +133,9 @@ final readonly class DoctrineMenuService implements MenuService
     public function loadTree(int $menuId): MenuTree
     {
         $menu = $this->find($menuId);
-        $items = ItemTree::build($this->repository->items($menu));
-        $contract = $this->contract($menu, \count($this->repository->items($menu)));
+        $rows = $this->repository->items($menu);
+        $items = ItemTree::build($rows);
+        $contract = $this->contract($menu, \count($rows));
 
         return new MenuTree($contract, TreeVersion::of($contract, $items), $items);
     }
@@ -126,7 +145,9 @@ final readonly class DoctrineMenuService implements MenuService
         $headerChanged = false;
         /** @var array<string, int> $idMap */
         $idMap = $this->repository->transactional(function () use ($menuId, $items, $baseVersion, $header, &$headerChanged): array {
-            $menu = $this->find($menuId);
+            // The menu is locked before anything else is read: two saves of one menu take turns, and the second reads what the first wrote
+            // (so a save over a version that has just changed is refused, not written over it).
+            $menu = $this->findForUpdate($menuId);
             $rows = $this->repository->items($menu);
             $current = ItemTree::build($rows);
 
@@ -135,15 +156,24 @@ final readonly class DoctrineMenuService implements MenuService
                 throw new VersionConflict($baseVersion, $actual);
             }
 
+            $headerBefore = $this->headerOf($menu);
             if ($header instanceof MenuDraft) {
                 $this->checkHeader($header, $menu);
-                $headerChanged = $header->type !== $menu->type() || $header->rootLocationId !== $menu->rootLocationId();
-                $menu->change($header->name, $header->type, $header->rootLocationId);
+                $root = $this->rootOf($header);
+                $headerChanged = $header->type !== $menu->type() || $root !== $menu->rootLocationId() || $header->scope !== $menu->scope();
+                $menu->change($header->name, $header->type, $root, $header->scope);
             }
 
             $plan = (new TreePlanner($this->languages->codes()))->plan($current, $items);
 
-            return $this->apply($menu, $rows, $plan->items, $plan->removedIds);
+            $idMap = $this->apply($menu, $rows, $plan->items, $plan->removedIds);
+
+            // What the menu is now goes to the history with the save, or the save is not made.
+            $rowsAfter = $this->repository->items($menu);
+            $after = ItemTree::build($rowsAfter);
+            $this->history->record($menu, $current, $after, $headerBefore, $this->headerOf($menu), $actual, TreeVersion::of($this->contract($menu, \count($rowsAfter)), $after));
+
+            return $idMap;
         });
 
         if ($headerChanged) {
@@ -247,19 +277,43 @@ final readonly class DoctrineMenuService implements MenuService
         if ($draft->type !== null && (trim($draft->type) === '' || mb_strlen($draft->type) > 255)) {
             $problems[] = new Problem('type', 'The type is between 1 and 255 characters.');
         }
-        if ($draft->rootLocationId !== null && $draft->rootLocationId < 1) {
+        if ($draft->scope !== null && (trim($draft->scope) === '' || !$this->scopes->isKnown($draft->scope))) {
+            $problems[] = new Problem('scope', 'The menu is for a site or a siteaccess that does not exist.');
+        }
+        // The root of a menu that has a scope is the one of its siteaccesses: what the draft says of it is not looked at.
+        if ($draft->scope === null && $draft->rootLocationId !== null && $draft->rootLocationId < 1) {
             $problems[] = new Problem('rootLocationId', 'The root must be a location.');
         }
         if ($problems !== []) {
             throw new InvalidMenu($problems);
         }
 
-        if ($draft->type !== null && $draft->rootLocationId !== null) {
+        if ($draft->type === null) {
+            return;
+        }
+        if ($draft->scope !== null) {
+            $other = $this->repository->menuByTypeAndScope($draft->type, $draft->scope);
+            if ($other instanceof MenuEntity && $other->id() !== $existing?->id()) {
+                throw new DuplicateMenu($draft->type, null, $draft->scope);
+            }
+        } elseif ($draft->rootLocationId !== null) {
             $other = $this->repository->menuByTypeAndRoot($draft->type, $draft->rootLocationId);
             if ($other instanceof MenuEntity && $other->id() !== $existing?->id()) {
                 throw new DuplicateMenu($draft->type, $draft->rootLocationId);
             }
+        } else {
+            // A menu for every site: the unique key does not see two NULL scopes, so the code does.
+            $other = $this->repository->menuByTypeAndScope($draft->type, null);
+            if ($other instanceof MenuEntity && $other->id() !== $existing?->id()) {
+                throw new DuplicateMenu($draft->type, null);
+            }
         }
+    }
+
+    /** The root that is stored: the one of the scope, which the siteaccesses of the scope have; the root of the draft for a menu without a scope. */
+    private function rootOf(MenuDraft $draft): ?int
+    {
+        return $draft->scope !== null ? $this->scopes->rootOf($draft->scope) : $draft->rootLocationId;
     }
 
     private function find(int $id): MenuEntity
@@ -267,8 +321,20 @@ final readonly class DoctrineMenuService implements MenuService
         return $this->repository->menu($id) ?? throw MenuNotFound::withId($id);
     }
 
+    /** @return array{name: string, type: ?string, scope: ?string} what the history keeps of the settings of a menu */
+    private function headerOf(MenuEntity $menu): array
+    {
+        return ['name' => $menu->name(), 'type' => $menu->type(), 'scope' => $menu->scope()];
+    }
+
+    /** The menu with its row locked for the rest of the transaction. */
+    private function findForUpdate(int $id): MenuEntity
+    {
+        return $this->repository->menuForUpdate($id) ?? throw MenuNotFound::withId($id);
+    }
+
     private function contract(MenuEntity $menu, int $itemCount): Menu
     {
-        return new Menu((int) $menu->id(), $menu->remoteId(), $menu->name(), $menu->type(), $menu->rootLocationId(), $itemCount);
+        return new Menu((int) $menu->id(), $menu->remoteId(), $menu->name(), $menu->type(), $menu->rootLocationId(), $itemCount, $menu->scope());
     }
 }

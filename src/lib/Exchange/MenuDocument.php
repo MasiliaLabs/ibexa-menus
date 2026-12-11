@@ -6,9 +6,10 @@ namespace Masilia\IbexaMenus\Exchange;
 
 /**
  * A menu as a migration (or an import file) writes it: only the keys that were written are kept, because a key that is not there leaves
- * what the menu has, while a key that is null clears it (`root_location_id: null` is a menu for every site).
+ * what the menu has, while a key that is null clears it (`scope: null` is a menu for every site).
  *
- *   name, type, remote_id, root_location_id | root_location_remote_id
+ *   name, type, remote_id, scope (a site group, a siteaccess, or null for every site) | root_location_id | root_location_remote_id
+ *   (`scope` is what a menu is for; a root alone is a menu of before the scopes)
  *   items: a list of { remote_id, kind (link|container|content), name, url, content: { remote_id | id }, target, active, children }
  *
  * A text (name, url) is a string for every language, or an object with one string for each language.
@@ -17,7 +18,7 @@ namespace Masilia\IbexaMenus\Exchange;
  */
 final readonly class MenuDocument
 {
-    private const array HEADER = ['name', 'type', 'remote_id', 'root_location_id', 'root_location_remote_id'];
+    private const array HEADER = ['name', 'type', 'remote_id', 'scope', 'root_location_id', 'root_location_remote_id'];
 
     /**
      * @param array<string, mixed> $header the header keys that were written

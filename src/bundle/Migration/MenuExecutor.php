@@ -20,13 +20,15 @@ use Throwable;
 
 /**
  * The step `type: menu` of the Kaliop migrations (kaliop:migration:migrate): create, load, update and delete a menu with its items, with
- * references. A menu is found by `match`: its id, its remote_id, or its type and its site (a root location, by id or remote id).
+ * references. A menu is found by `match`: its id, its remote_id, or its type and its scope (or, for a menu of before
+ * the scopes, its site: a root location, by id or remote id).
  *
  *   - type: menu
  *     mode: create
  *     name: Main menu
  *     menu_type: main                                # `type` is taken by the step
- *     root_location_remote_id: imal-home             # or root_location_id; leave out for every site
+ *     scope: site_group                              # a site (siteaccess group), a siteaccess, or null for every site
+ *                                                    # (a menu of before the scopes: root_location_remote_id | root_location_id)
  *     remote_id: imal-main-menu
  *     items:
  *       - { remote_id: home, kind: link, name: { eng-GB: Home, fre-FR: Accueil }, url: / }
@@ -37,7 +39,7 @@ use Throwable;
  *
  *   - type: menu
  *     mode: update
- *     match: { type: main, root_location_remote_id: imal-home }
+ *     match: { type: main, scope: site_group }      # or root_location_remote_id | root_location_id
  *     name: …                      # what is not written is left as it is
  *     items: [ … ]                 # replaces the items: those with the remote_id of an item of the menu are that item
  *
@@ -132,7 +134,7 @@ final class MenuExecutor extends RepositoryExecutor
     private function document($step): MenuDocument
     {
         $data = [];
-        foreach (['name', 'remote_id', 'root_location_id', 'root_location_remote_id'] as $key) {
+        foreach (['name', 'remote_id', 'scope', 'root_location_id', 'root_location_remote_id'] as $key) {
             if (\array_key_exists($key, $step->dsl)) {
                 $data[$key] = $this->resolveReference($step->dsl[$key]);
             }
@@ -152,7 +154,7 @@ final class MenuExecutor extends RepositoryExecutor
     private function matchOne(string $action, $step): Menu
     {
         if (!isset($step->dsl['match']) || !\is_array($step->dsl['match'])) {
-            throw new InvalidStepDefinitionException("A match condition is required to $action a menu: id, remote_id, or type and root_location_id / root_location_remote_id");
+            throw new InvalidStepDefinitionException("A match condition is required to $action a menu: id, remote_id, or type and scope / root_location_id / root_location_remote_id");
         }
         /** @var array<string, mixed> $match */
         $match = $this->resolveReferencesRecursively($step->dsl['match']);
@@ -163,6 +165,14 @@ final class MenuExecutor extends RepositoryExecutor
             }
             if (isset($match['remote_id'])) {
                 return $this->menus->loadMenuByRemoteId((string) $match['remote_id']);
+            }
+            if (isset($match['type']) && \array_key_exists('scope', $match)) {
+                $found = $this->menus->findMenuForScope((string) $match['type'], $match['scope'] === null ? null : (string) $match['scope']);
+                if ($found === null) {
+                    throw new MigrationBundleException("No menu matches the match of the step to $action: type '{$match['type']}' and that scope");
+                }
+
+                return $found;
             }
             if (isset($match['type']) && (isset($match['root_location_id']) || isset($match['root_location_remote_id']))) {
                 $root = isset($match['root_location_id']) ? (int) $match['root_location_id'] : $this->references->locationId((string) $match['root_location_remote_id']);
@@ -190,6 +200,7 @@ final class MenuExecutor extends RepositoryExecutor
                 'remote_id' => $object->remoteId,
                 'name' => $object->name,
                 'type', 'menu_type' => $object->type,
+                'scope' => $object->scope,
                 'root_location_id' => $object->rootLocationId,
                 'item_count', 'count' => $object->itemCount,
                 default => throw new InvalidStepDefinitionException('The menu step does not support setting references for attribute '.$reference['attribute']),

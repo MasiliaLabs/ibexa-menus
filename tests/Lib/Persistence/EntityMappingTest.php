@@ -12,6 +12,7 @@ use Masilia\IbexaMenus\Persistence\Entity\ContentMenuItem;
 use Masilia\IbexaMenus\Persistence\Entity\LinkMenuItem;
 use Masilia\IbexaMenus\Persistence\Entity\Menu;
 use Masilia\IbexaMenus\Persistence\Entity\MenuItem;
+use Masilia\IbexaMenus\Persistence\Entity\MenuRevision;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 
@@ -69,7 +70,44 @@ final class EntityMappingTest extends TestCase
         self::assertSame(['menu_id', 'parent_id', 'position'], $item->table['indexes']['menu_manager_menu_item_tree_idx']['columns']);
         self::assertSame(['remote_id'], $item->table['uniqueConstraints']['menu_manager_menu_item_remote_id_uq']['columns']);
         self::assertSame(['remote_id'], $menu->table['uniqueConstraints']['menu_manager_menu_remote_id_uq']['columns']);
-        self::assertSame(['type', 'root_location_id'], $menu->table['uniqueConstraints']['menu_manager_menu_type_root_uq']['columns']);
+        self::assertSame(['type', 'scope'], $menu->table['uniqueConstraints']['menu_manager_menu_type_scope_uq']['columns']);
+        self::assertArrayNotHasKey('menu_manager_menu_type_root_uq', $menu->table['uniqueConstraints'], 'Two menus of one type can have the same root: the one of a site and the one of a siteaccess of it.');
+    }
+
+    public function testARevisionBelongsToItsMenuAndGoesWithIt(): void
+    {
+        $revision = $this->metadata(MenuRevision::class);
+
+        self::assertSame('menu_manager_menu_revision', $revision->table['name']);
+        self::assertSame(['menu_id', 'id'], $revision->table['indexes']['menu_manager_menu_revision_menu_idx']['columns']);
+        self::assertSame(Menu::class, $revision->associationMappings['menu']['targetEntity']);
+        self::assertSame('CASCADE', $revision->associationMappings['menu']['joinColumns'][0]['onDelete'], 'The history goes when the menu does, whoever removes it.');
+        self::assertFalse($revision->associationMappings['menu']['joinColumns'][0]['nullable'] ?? true);
+        self::assertTrue($revision->fieldMappings['userId']['nullable'], 'The baseline was saved by nobody.');
+        self::assertSame(40, $revision->fieldMappings['version']['length']);
+        foreach (['summary', 'header', 'tree'] as $column) {
+            self::assertSame('text', $revision->fieldMappings[$column]['type'], $column);
+        }
+        self::assertSame(4294967295, $revision->fieldMappings['tree']['length'], 'A big menu fits: LONGTEXT.');
+    }
+
+    public function testTheNameOfAnItemIsATextForTheNamesOfAllTheLanguages(): void
+    {
+        $mapping = $this->metadata(MenuItem::class)->fieldMappings['name'];
+
+        self::assertSame('text', $mapping['type']);
+        self::assertSame(65535, $mapping['length'], 'TEXT, as the migration makes it: with no length Doctrine means LONGTEXT and would propose to change the column');
+        self::assertTrue($mapping['nullable']);
+    }
+
+    public function testTheScopeIsAColumnThatAcceptsNull(): void
+    {
+        $mapping = $this->metadata(Menu::class)->fieldMappings['scope'];
+
+        self::assertSame('scope', $mapping['columnName']);
+        self::assertSame('string', $mapping['type']);
+        self::assertSame(255, $mapping['length']);
+        self::assertTrue($mapping['nullable'], 'The menus of before the scopes, and the menus of every site, have none.');
     }
 
     public function testMenuIdIsNotNullable(): void

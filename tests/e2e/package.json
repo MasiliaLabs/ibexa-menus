@@ -1,0 +1,12 @@
+{
+    "name": "masilia-ibexa-menus-e2e",
+    "private": true,
+    "description": "The browser tests of the menu editor, run by hand against a dev instance (never in CI): see playwright.config.ts",
+    "scripts": {
+        "test": "playwright test"
+    },
+    "devDependencies": {
+        "@playwright/test": "^1.49.0",
+        "@types/node": "^22.0.0"
+    }
+}

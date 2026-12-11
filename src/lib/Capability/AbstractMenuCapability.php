@@ -9,6 +9,7 @@ use Masilia\Contracts\IbexaMenus\MenuService;
 use Masilia\Contracts\IbexaMenus\Value\Item;
 use Masilia\Contracts\IbexaMenus\Value\ItemDraft;
 use Masilia\IbexaMenus\Language\Languages;
+use Masilia\IbexaMenus\Security\MenuAccess;
 
 /**
  * What the capabilities of the menus have in common: they speak of a menu by its id (menu.list gives them) and of an item by its id
@@ -21,6 +22,7 @@ abstract class AbstractMenuCapability extends AbstractCapability
     public function __construct(
         protected readonly MenuService $menus,
         protected readonly Languages $languages,
+        protected readonly MenuAccess $access,
     ) {
     }
 

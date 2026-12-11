@@ -10,6 +10,7 @@ use Masilia\Contracts\IbexaMenus\Value\MenuDraft;
 use Masilia\IbexaMenus\Persistence\DoctrineMenuService;
 use Masilia\IbexaMenus\Tests\Support\FixedLanguages;
 use Masilia\IbexaMenus\Tests\Support\InMemoryMenuRepository;
+use Masilia\IbexaMenus\Tests\Support\Installation;
 use Masilia\IbexaMenus\Tests\Support\RecordingInvalidator;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\Container;
@@ -27,7 +28,7 @@ final class MenusControllerTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->service = new DoctrineMenuService(new InMemoryMenuRepository(), new FixedLanguages(), new RecordingInvalidator(new InMemoryMenuRepository()));
+        $this->service = new DoctrineMenuService(new InMemoryMenuRepository(), new FixedLanguages(), new RecordingInvalidator(new InMemoryMenuRepository()), Installation::scopes());
         $this->rendered = [];
     }
 

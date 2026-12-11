@@ -26,12 +26,28 @@ final readonly class MenuCache implements MenuResolver
 
     public function resolve(string $type, int $rootLocationId): ?ResolvedMenu
     {
+        return $this->kept(
+            MenuCacheKey::for($type, $rootLocationId, $this->context->siteAccess(), $this->context->languages(), $this->context->userId()),
+            fn (): ?ResolvedMenu => $this->inner->resolve($type, $rootLocationId),
+        );
+    }
+
+    public function resolveCurrent(string $type): ?ResolvedMenu
+    {
+        return $this->kept(
+            MenuCacheKey::forCurrent($type, $this->context->siteAccess(), $this->context->languages(), $this->context->userId()),
+            fn (): ?ResolvedMenu => $this->inner->resolveCurrent($type),
+        );
+    }
+
+    /** @param callable(): ?ResolvedMenu $resolve */
+    private function kept(string $key, callable $resolve): ?ResolvedMenu
+    {
         $ttl = $this->context->cacheTtl();
         if ($ttl <= 0) {
-            return $this->inner->resolve($type, $rootLocationId);
+            return $resolve();
         }
 
-        $key = MenuCacheKey::for($type, $rootLocationId, $this->context->siteAccess(), $this->context->languages(), $this->context->userId());
         $item = $this->pool->getItem($key);
         if ($item->isHit()) {
             $cached = $item->get();
@@ -40,7 +56,7 @@ final readonly class MenuCache implements MenuResolver
             }
         }
 
-        $menu = $this->inner->resolve($type, $rootLocationId);
+        $menu = $resolve();
 
         // The answer is wrapped, so that "this site has no menu" is an answer too and not a miss.
         $item->set(['menu' => $menu]);

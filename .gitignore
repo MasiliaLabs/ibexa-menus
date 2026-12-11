@@ -4,3 +4,7 @@
 /node_modules
 .phpunit.result.cache
 /.php-cs-fixer.cache
+/tests/e2e/node_modules
+/tests/e2e/.auth
+/tests/e2e/test-results
+/tests/e2e/playwright-report

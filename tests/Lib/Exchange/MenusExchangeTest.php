@@ -12,6 +12,7 @@ use Masilia\IbexaMenus\Exchange\MenuExporter;
 use Masilia\IbexaMenus\Exchange\MenuImporter;
 use Masilia\IbexaMenus\Tests\Support\FixedContentReferences;
 use Masilia\IbexaMenus\Tests\Support\FixedLanguages;
+use Masilia\IbexaMenus\Tests\Support\Installation;
 use Masilia\IbexaMenus\Tests\Support\MenusFixture;
 use PHPUnit\Framework\TestCase;
 
@@ -25,7 +26,7 @@ final class MenusExchangeTest extends TestCase
         $languages = new FixedLanguages();
         $exporter = new MenuExporter($fixture->service, $languages, $references);
 
-        return [$fixture, $exporter, new MenuImporter($fixture->service, new DocumentMapper($references, new TreeMapper()), $exporter, $languages)];
+        return [$fixture, $exporter, new MenuImporter($fixture->service, new DocumentMapper($references, new TreeMapper()), $exporter, $languages, Installation::scopes())];
     }
 
     /** What a file looks like once it has been written and read back. */
@@ -37,17 +38,19 @@ final class MenusExchangeTest extends TestCase
     public function testExportImportRoundTripIsIdentical(): void
     {
         [$source, $exporter] = $this->environment();
-        $source->menu('Main', 'main', 62);
-        $source->menu('Footer', 'footer', 313);
+        $source->menu('Main', 'main', null, 184, 12, 'site_group');
+        $source->menu('Footer', 'footer', null, 184, 12, 'africa_group');
         $source->menu('Every site', null, null);
+        $source->menu('Arabic', 'main', null, 184, 12, 'site_ar');
+        $source->menu('Site', 'main', null, 184, 12, 'mattcch_group');
         $file = $this->viaJson($exporter->export()->document);
 
         [$target, $targetExporter, $importer] = $this->environment();
         $report = $importer->import($file);
 
-        self::assertSame([ImportAction::Created, ImportAction::Created, ImportAction::Created], array_map(static fn ($o) => $o->action, $report->outcomes));
+        self::assertSame(array_fill(0, 5, ImportAction::Created), array_map(static fn ($o) => $o->action, $report->outcomes));
         self::assertSame($file, $this->viaJson($targetExporter->export()->document), 'the menus that come out are the menus that went in');
-        self::assertCount(3, $target->service->listMenus());
+        self::assertCount(5, $target->service->listMenus());
     }
 
     public function testTheFileNamesSitesAndContentsByRemoteIdAndLeavesOutDefaults(): void
@@ -67,15 +70,67 @@ final class MenusExchangeTest extends TestCase
         self::assertSame(['eng-GB' => 'Home', 'fre-FR' => 'Accueil'], $menu['items'][0]['name']);
     }
 
-    public function testAMenuForEverySiteIsExportedWithANullRoot(): void
+    public function testAMenuForEverySiteIsExportedWithANullScope(): void
     {
         [$fixture, $exporter] = $this->environment();
         $fixture->menu('Every site', 'main', null);
 
         $menu = $exporter->export()->document['menus'][0];
 
-        self::assertArrayHasKey('root_location_id', $menu);
-        self::assertNull($menu['root_location_id']);
+        self::assertArrayHasKey('scope', $menu);
+        self::assertNull($menu['scope']);
+        self::assertArrayNotHasKey('root_location_id', $menu);
+    }
+
+    public function testAMenuWithAScopeIsExportedByScopeAndNotByRoot(): void
+    {
+        [$fixture, $exporter] = $this->environment();
+        $fixture->menu('Arabic', 'main', null, 184, 12, 'site_ar');
+
+        $menu = $exporter->export()->document['menus'][0];
+
+        self::assertSame(['name', 'type', 'remote_id', 'scope', 'items'], array_keys($menu));
+        self::assertSame('site_ar', $menu['scope']);
+    }
+
+    public function testAMenuOfASiteaccessIsFoundByTypeAndScopeWhenTheRemoteIdIsNewAndImportingItAgainChangesNothing(): void
+    {
+        [$fixture, , $importer] = $this->environment();
+        $ids = $fixture->menu('Main', 'main', null, 184, 12, 'site_group');
+        $fixture->menu('Arabic', 'main', null, 184, 12, 'site_ar');
+        $document = ['name' => 'Main', 'type' => 'main', 'remote_id' => 'from-elsewhere', 'scope' => 'site_group'];
+
+        $report = $importer->import(['format' => 'masilia-menus/1', 'menus' => [$document + ['items' => []]]]);
+
+        self::assertSame(ImportAction::Updated, $report->outcomes[0]->action);
+        self::assertSame($ids['menu'], $report->outcomes[0]->menuId);
+        self::assertCount(2, $fixture->service->listMenus(), 'the menu of the site and the one of its siteaccess are two menus');
+        self::assertSame(ImportAction::Unchanged, $importer->import(['format' => 'masilia-menus/1', 'menus' => [$document]])->outcomes[0]->action, 'a scope is a header: its root follows from it and is not compared');
+    }
+
+    public function testAFileOfBeforeTheScopesGivesItsMenusTheSiteThatHasTheirRootOnce(): void
+    {
+        [$fixture, , $importer] = $this->environment();
+        $old = ['format' => 'masilia-menus/1', 'menus' => [
+            ['name' => 'Main', 'type' => 'main', 'remote_id' => 'm1', 'root_location_remote_id' => 'home', 'items' => []],
+            ['name' => 'Lost', 'type' => 'main', 'remote_id' => 'm2', 'root_location_id' => 999, 'items' => []],
+        ]];
+
+        $importer->import($old);
+
+        $menus = array_column(array_map(static fn ($menu): array => [$menu->name, [$menu->scope, $menu->rootLocationId]], $fixture->service->listMenus()), 1, 0);
+        self::assertSame(['site_group', 62], $menus['Main'], 'the one site that has the location of the file');
+        self::assertSame([null, 999], $menus['Lost'], 'no site has it: it stays a menu of its location');
+        self::assertSame(0, $importer->import($old)->changes(), 'the second time nothing changes');
+    }
+
+    public function testAScopeThatDoesNotExistIsRefusedAtImport(): void
+    {
+        [, , $importer] = $this->environment();
+
+        $report = $importer->import(['format' => 'masilia-menus/1', 'menus' => [['name' => 'Lost', 'type' => 'main', 'scope' => 'nowhere', 'items' => []]]]);
+
+        self::assertSame(ImportAction::Failed, $report->outcomes[0]->action);
     }
 
     public function testWhatHasNoRemoteIdIsExportedByIdWithAWarning(): void
@@ -107,10 +162,10 @@ final class MenusExchangeTest extends TestCase
     public function testImportingTheFileAgainChangesNothing(): void
     {
         [$fixture, $exporter, $importer] = $this->environment();
-        $fixture->menu('Main', 'main', 62);
-        $fixture->menu('Footer', 'footer', 62);
+        $fixture->menu('Main', 'main', null, 184, 12, 'site_group');
+        $fixture->menu('Footer', 'footer', null, 184, 12, 'site_group');
         $file = $this->viaJson($exporter->export()->document);
-        $before = $fixture->service->loadTree($fixture->service->findMenu('main', 62)?->id ?? 0);
+        $before = $fixture->service->loadTree($fixture->service->findMenuForScope('main', 'site_group')?->id ?? 0);
 
         foreach ([true, false] as $dryRun) {
             $report = $importer->import($file, $dryRun);
@@ -243,7 +298,7 @@ final class MenusExchangeTest extends TestCase
     public function testStrictDoesNotCallAMenuThatIsAlreadyRightSkipped(): void
     {
         [$fixture, $exporter, $importer] = $this->environment();
-        $fixture->menu('Main', 'main', 62);
+        $fixture->menu('Main', 'main', null, 184, 12, 'site_group');
         $file = $this->viaJson($exporter->export()->document);
         $file['menus'][] = ['type' => 'bad'];
 

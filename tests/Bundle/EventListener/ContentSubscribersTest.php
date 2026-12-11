@@ -10,6 +10,7 @@ use Ibexa\Contracts\Core\Repository\Events\Content\DeleteContentEvent;
 use Ibexa\Contracts\Core\Repository\Events\Content\PublishVersionEvent;
 use Ibexa\Contracts\Core\Repository\Events\Trash\DeleteTrashItemEvent;
 use Ibexa\Contracts\Core\Repository\Events\Trash\EmptyTrashEvent;
+use Ibexa\Contracts\Core\Repository\PermissionResolver;
 use Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo;
 use Ibexa\Contracts\Core\Repository\Values\Content\Field;
 use Ibexa\Contracts\Core\Repository\Values\Content\Trash\TrashItemDeleteResult;
@@ -31,9 +32,12 @@ use Masilia\IbexaMenus\Persistence\DoctrineMenuService;
 use Masilia\IbexaMenus\Placement\FieldPlacements;
 use Masilia\IbexaMenus\Placement\PlacementPlanner;
 use Masilia\IbexaMenus\Placement\PlacementSynchronizer;
+use Masilia\IbexaMenus\Security\MenuAccess;
 use Masilia\IbexaMenus\Tests\Support\FixedAffectedMenus;
 use Masilia\IbexaMenus\Tests\Support\FixedLanguages;
 use Masilia\IbexaMenus\Tests\Support\InMemoryMenuRepository;
+use Masilia\IbexaMenus\Tests\Support\Installation;
+use Masilia\IbexaMenus\Tests\Support\Permissions;
 use Masilia\IbexaMenus\Tests\Support\RecordingInvalidator;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -50,7 +54,7 @@ final class ContentSubscribersTest extends TestCase
     protected function setUp(): void
     {
         $repository = new InMemoryMenuRepository();
-        $this->service = new DoctrineMenuService($repository, new FixedLanguages(), new RecordingInvalidator($repository));
+        $this->service = new DoctrineMenuService($repository, new FixedLanguages(), new RecordingInvalidator($repository), Installation::scopes());
         $this->menu = $this->service->createMenu(new MenuDraft('Main', 'main', 62))->id;
         $result = $this->service->saveTree($this->menu, [
             new ItemDraft(ItemKind::Container, LocalizedText::of(['eng-GB' => 'Group']), LocalizedText::empty(), null, true, null, null, 'group'),
@@ -86,7 +90,7 @@ final class ContentSubscribersTest extends TestCase
             throw new LogicException('unknown version');
         });
 
-        (new ContentPublishSubscriberFactory())($contents, $this->service)->onPublishVersion(new PublishVersionEvent($content, $content->getVersionInfo(), $translations));
+        (new ContentPublishSubscriberFactory())($contents, $this->service, Permissions::all($this->createStub(PermissionResolver::class)))->onPublishVersion(new PublishVersionEvent($content, $content->getVersionInfo(), $translations));
     }
 
     private function outline(): string
@@ -124,7 +128,7 @@ final class ContentSubscribersTest extends TestCase
         $contents->method('loadVersions')->willThrowException(new RuntimeException('no access'));
         $content = $this->content([], version: 3);
 
-        (new ContentPublishSubscriberFactory())($contents, $this->service)->onPublishVersion(new PublishVersionEvent($content, $content->getVersionInfo(), []));
+        (new ContentPublishSubscriberFactory())($contents, $this->service, Permissions::all($this->createStub(PermissionResolver::class)))->onPublishVersion(new PublishVersionEvent($content, $content->getVersionInfo(), []));
 
         self::assertSame('Group(page12)', $this->outline());
     }
@@ -162,14 +166,14 @@ final class ContentSubscribersTest extends TestCase
         $content = $this->createStub(Content::class);
         $content->method('getVersionInfo')->willThrowException(new RuntimeException('broken'));
 
-        (new ContentPublishSubscriberFactory())($this->createStub(ContentService::class), $this->service)->onPublishVersion(new PublishVersionEvent($content, $this->content([])->getVersionInfo(), []));
+        (new ContentPublishSubscriberFactory())($this->createStub(ContentService::class), $this->service, Permissions::all($this->createStub(PermissionResolver::class)))->onPublishVersion(new PublishVersionEvent($content, $this->content([])->getVersionInfo(), []));
 
         $this->expectNotToPerformAssertions();
     }
 
     private function deleteSubscriber(): ContentDeleteSubscriber
     {
-        return new ContentDeleteSubscriber(new PlacementSynchronizer($this->service, new PlacementPlanner(), new FixedAffectedMenus([$this->menu]), new NullLogger()), new NullLogger());
+        return new ContentDeleteSubscriber(new PlacementSynchronizer($this->service, new PlacementPlanner(), new FixedAffectedMenus([$this->menu]), new NullLogger(), Permissions::all($this->createStub(PermissionResolver::class))), new NullLogger());
     }
 
     private function placed(): void
@@ -214,7 +218,7 @@ final class ContentSubscribersTest extends TestCase
     {
         $menus = $this->createStub(\Masilia\Contracts\IbexaMenus\MenuService::class);
         $menus->method('loadTree')->willThrowException(new Error('broken'));
-        $subscriber = new ContentDeleteSubscriber(new PlacementSynchronizer($menus, new PlacementPlanner(), new FixedAffectedMenus([$this->menu]), new NullLogger()), new NullLogger());
+        $subscriber = new ContentDeleteSubscriber(new PlacementSynchronizer($menus, new PlacementPlanner(), new FixedAffectedMenus([$this->menu]), new NullLogger(), Permissions::all($this->createStub(PermissionResolver::class))), new NullLogger());
 
         $subscriber->onDeleteContent(new DeleteContentEvent([], new ContentInfo(['id' => self::CONTENT])));
 
@@ -225,11 +229,11 @@ final class ContentSubscribersTest extends TestCase
 /** @internal builds the publish subscriber over a content service and a menu service */
 final class ContentPublishSubscriberFactory
 {
-    public function __invoke(ContentService $contents, DoctrineMenuService $menus): ContentPublishSubscriber
+    public function __invoke(ContentService $contents, DoctrineMenuService $menus, MenuAccess $access): ContentPublishSubscriber
     {
         return new ContentPublishSubscriber(
             new FieldPlacements($contents),
-            new PlacementSynchronizer($menus, new PlacementPlanner(), new FixedAffectedMenus([]), new NullLogger()),
+            new PlacementSynchronizer($menus, new PlacementPlanner(), new FixedAffectedMenus([]), new NullLogger(), $access),
             new NullLogger(),
         );
     }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Masilia\IbexaMenus\Tests\Lib\Capability;
 
+use Ibexa\Contracts\Core\Repository\PermissionResolver;
 use Masilia\Contracts\IbexaAi\Os\Capability;
 use Masilia\Contracts\IbexaAi\Os\Risk;
 use Masilia\Contracts\IbexaMenus\Value\Item;
@@ -16,10 +17,12 @@ use Masilia\IbexaMenus\Capability\MenuRemoveItemsCapability;
 use Masilia\IbexaMenus\Capability\MenuTreeCapability;
 use Masilia\IbexaMenus\Capability\MenuUpdateItemCapability;
 use Masilia\IbexaMenus\Edit\ItemArguments;
+use Masilia\IbexaMenus\Security\MenuAccess;
 use Masilia\IbexaMenus\Tests\Support\FakeContentSummaries;
 use Masilia\IbexaMenus\Tests\Support\FixedContentReferences;
 use Masilia\IbexaMenus\Tests\Support\FixedLanguages;
 use Masilia\IbexaMenus\Tests\Support\MenusFixture;
+use Masilia\IbexaMenus\Tests\Support\Permissions;
 use PHPUnit\Framework\TestCase;
 
 final class CapabilitiesTest extends TestCase
@@ -35,9 +38,15 @@ final class CapabilitiesTest extends TestCase
         $this->fixture->menu('Footer', 'footer', 313);
     }
 
-    /** @return array<string, Capability> */
-    private function capabilities(): array
+    private function everything(): MenuAccess
     {
+        return Permissions::all($this->createStub(PermissionResolver::class));
+    }
+
+    /** @return array<string, Capability> */
+    private function capabilities(?MenuAccess $access = null): array
+    {
+        $access ??= $this->everything();
         $languages = new FixedLanguages();
         $references = new FixedContentReferences();
         $mapper = new TreeMapper();
@@ -45,12 +54,12 @@ final class CapabilitiesTest extends TestCase
         $summaries = new FakeContentSummaries([184 => new ContentSummary(184, 'About us', 184, true, false), 12 => new ContentSummary(12, 'Team', 12, true, true)]);
 
         $all = [
-            new MenuListCapability($service, $languages, $mapper),
-            new MenuTreeCapability($service, $languages, $mapper, $summaries),
-            new MenuAddItemsCapability($service, $languages, $references, new ItemArguments($mapper)),
-            new MenuUpdateItemCapability($service, $languages, $references),
-            new MenuMoveItemCapability($service, $languages, $references),
-            new MenuRemoveItemsCapability($service, $languages, $references),
+            new MenuListCapability($service, $languages, $access, $mapper),
+            new MenuTreeCapability($service, $languages, $access, $mapper, $summaries),
+            new MenuAddItemsCapability($service, $languages, $access, $references, new ItemArguments($mapper)),
+            new MenuUpdateItemCapability($service, $languages, $access, $references),
+            new MenuMoveItemCapability($service, $languages, $access, $references),
+            new MenuRemoveItemsCapability($service, $languages, $access, $references),
         ];
 
         return array_combine(array_map(static fn (Capability $c): string => $c->name(), $all), $all);
@@ -71,6 +80,48 @@ final class CapabilitiesTest extends TestCase
     private function level(array $items): string
     {
         return implode(',', array_map(fn (Item $i): string => ($i->name->get('eng-GB') ?? 'c'.$i->contentId).($i->children === [] ? '' : '['.$this->level($i->children).']'), $items));
+    }
+
+    /** @param array<string, bool|list<string>> $policies */
+    private function limited(array $policies, string $name): Capability
+    {
+        return $this->capabilities(Permissions::access($this->createStub(PermissionResolver::class), $policies))[$name];
+    }
+
+    public function testAUserLimitedToOneSiteSeesAndReadsItsMenusOnly(): void
+    {
+        $user = ['view' => ['site_ar']];
+
+        $list = $this->limited($user, 'menu.list')->execute([]);
+        self::assertSame(['Main'], array_column($list->data['menus'], 'name'), 'the footer of the other site is not even listed');
+
+        $footer = $this->fixture->service->findMenu('footer', 313)?->id ?? self::fail('no footer');
+        $tree = $this->limited($user, 'menu.tree');
+        self::assertNotNull($tree->validate(['menu_id' => $footer]));
+        self::assertFalse($tree->execute(['menu_id' => $footer])->success);
+        self::assertNull($tree->validate(['menu_id' => $this->ids['menu']]));
+        self::assertTrue($tree->execute(['menu_id' => $this->ids['menu']])->success);
+    }
+
+    public function testAWriteCapabilityRefusesAMenuOfASiteTheUserDoesNotManageBeforeAnyApproval(): void
+    {
+        $user = ['view' => true, 'manage' => ['mattcch']];
+        $before = $this->outline();
+
+        foreach (['menu.update_item', 'menu.move_item', 'menu.remove_items', 'menu.add_items'] as $name) {
+            $capability = $this->limited($user, $name);
+            $arguments = ['menu_id' => $this->ids['menu']] + ($name === 'menu.add_items'
+                ? ['items' => [['kind' => 'link', 'name' => ['eng-GB' => 'X'], 'url' => ['eng-GB' => '/x']]]]
+                : $this->itemsOf($name) + ($name === 'menu.update_item' ? ['name' => ['eng-GB' => 'Docs 2']] : []));
+
+            self::assertStringContainsString('may not change', (string) $capability->validate($arguments), $name);
+            $result = $capability->execute($arguments);
+            self::assertFalse($result->success, $name);
+        }
+        self::assertSame($before, $this->outline(), 'nothing was changed');
+
+        $allowed = $this->limited(['view' => true, 'manage' => ['site_fr']], 'menu.update_item');
+        self::assertNull($allowed->validate(['menu_id' => $this->ids['menu'], 'item_id' => $this->ids['tool'], 'name' => ['eng-GB' => 'Docs 2']]));
     }
 
     public function testTheSixCapabilitiesAreNamedAfterTheMenuDomainAndHaveTheirRisks(): void
@@ -313,6 +364,11 @@ final class CapabilitiesTest extends TestCase
                 return $this->inner->findMenu($type, $rootLocationId);
             }
 
+            public function findMenuForScope(string $type, ?string $scope): ?\Masilia\Contracts\IbexaMenus\Value\Menu
+            {
+                return $this->inner->findMenuForScope($type, $scope);
+            }
+
             public function createMenu(\Masilia\Contracts\IbexaMenus\Value\MenuDraft $draft): \Masilia\Contracts\IbexaMenus\Value\Menu
             {
                 return $this->inner->createMenu($draft);
@@ -333,7 +389,7 @@ final class CapabilitiesTest extends TestCase
                 return $this->inner->saveTree($menuId, $items, 'stale-version', $header);
             }
         };
-        $remove = new MenuRemoveItemsCapability($conflicting, new FixedLanguages(), new FixedContentReferences());
+        $remove = new MenuRemoveItemsCapability($conflicting, new FixedLanguages(), $this->everything(), new FixedContentReferences());
 
         $result = $remove->execute(['menu_id' => $this->ids['menu'], 'item_ids' => [$this->ids['tool']]]);
 

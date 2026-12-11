@@ -1,5 +1,6 @@
 import { pageContent } from './contentTree';
 import type { DraggedPage } from './contentTree';
+import { headerPayload } from './scopes';
 import type { ApiItem, Kind, MenuHeader, MenuNode, Payload, PayloadItem, Texts } from './types';
 
 /** The key of a saved item. */
@@ -56,6 +57,24 @@ export function contains(node: MenuNode, key: string): boolean {
 }
 
 /** How many items are below a node, at any depth. */
+/** The items whose page is gone or hidden (in the order of the menu): what the visitor will not find where the item points. */
+export function brokenItems(nodes: readonly MenuNode[]): MenuNode[] {
+    return nodes.flatMap((node) => [
+        ...(node.content !== null && (!node.content.available || node.content.hidden) ? [node] : []),
+        ...brokenItems(node.children),
+    ]);
+}
+
+/** The keys of the items above an item, from the first level down (what has to be open for the item to show). */
+export function ancestorKeys(nodes: readonly MenuNode[], key: string): string[] {
+    const place = find(nodes, key);
+    if (place === null || place.parentKey === null) {
+        return [];
+    }
+
+    return [...ancestorKeys(nodes, place.parentKey), place.parentKey];
+}
+
 export function descendantCount(node: MenuNode): number {
     return node.children.reduce((total, child) => total + 1 + descendantCount(child), 0);
 }
@@ -176,7 +195,11 @@ export function isAllowedUrl(url: string): boolean {
     if (/[\u0000-\u001F\u007F\s]/.test(trimmed)) {
         return false;
     }
-    if (trimmed.startsWith('/') || trimmed.startsWith('#')) {
+    if (trimmed.startsWith('/')) {
+        // A path, not an address on another host: `//host` and `/\host` are one for a browser.
+        return !/^\/[\\/]/.test(trimmed);
+    }
+    if (trimmed.startsWith('#')) {
         return true;
     }
     const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(trimmed);
@@ -240,7 +263,7 @@ export function toPayloadItems(nodes: readonly MenuNode[]): PayloadItem[] {
 }
 
 export function toPayload(nodes: readonly MenuNode[], version: string, header?: MenuHeader): Payload {
-    return { version, ...(header === undefined ? {} : { menu: header }), items: toPayloadItems(nodes) };
+    return { version, ...(header === undefined ? {} : { menu: headerPayload(header) }), items: toPayloadItems(nodes) };
 }
 
 /** What changes when a tree is saved, as text: two trees with the same signature need no save. */

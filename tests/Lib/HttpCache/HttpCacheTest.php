@@ -27,7 +27,19 @@ final class HttpCacheTest extends TestCase
         $menu = (new TaggingMenuResolver($inner, $tagger))->resolve('main', 62);
 
         self::assertSame(7, $menu?->menuId);
-        self::assertSame('masilia-menu-7', $tagger->getTagsHeaderValue());
+        self::assertSame('masilia-menu-7,masilia-menus', $tagger->getTagsHeaderValue(), 'A more specific menu can be made later: the page goes with all the menus.');
+    }
+
+    public function testThePageOfTheCurrentSiteaccessIsTaggedTheSame(): void
+    {
+        $tagger = new ResponseTagger();
+        $inner = $this->createStub(MenuResolver::class);
+        $inner->method('resolveCurrent')->willReturn(new ResolvedMenu(7, 'Main', []));
+
+        $menu = (new TaggingMenuResolver($inner, $tagger))->resolveCurrent('main');
+
+        self::assertSame(7, $menu?->menuId);
+        self::assertSame('masilia-menu-7,masilia-menus', $tagger->getTagsHeaderValue());
     }
 
     public function testAPageOfASiteWithoutMenuIsTaggedForTheDayItGetsOne(): void

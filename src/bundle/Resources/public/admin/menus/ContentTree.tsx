@@ -7,8 +7,9 @@ import { Button, Tag } from '@masilia-admin-kit/ids';
 
 import { ASYNC_FEATURES, RowControls, scrollToItem, TreeRowShell, TreeShell, TREE_INDENT } from '../tree/TreeShell';
 import type { Api } from './api';
-import { alreadyIn, contentIdsOf, DRAG_FORMAT, dragPayload, isDraggable, mergeChildren } from './contentTree';
-import type { ContentTreeNodeDto, ContentTreePageDto } from './contentTree';
+import { ContentSearch, ContentSearchField } from './ContentSearch';
+import { alreadyIn, contentIdsOf, DRAG_FORMAT, dragPayload, isDraggable, mergeChildren, searchTerm } from './contentTree';
+import type { ContentTreeNodeDto, ContentTreePageDto, DraggedPage } from './contentTree';
 import { t } from './messages';
 import type { MenuNode } from './types';
 
@@ -49,17 +50,20 @@ interface ContentTreeProps {
     /** The menu is as it was saved (nothing changed in the editor yet) */
     saved: boolean;
     canManage: boolean;
+    /** A page found by the search, added to the menu without a drag */
+    onAddPage: (page: DraggedPage) => void;
 }
 
 /**
  * The content of the site of the menu, from its root, one location at a time (what is under a container is fetched when it is opened).
  * Only the pages that can go in a menu are dragged, into the menu tree; a container is there to walk down to them.
  */
-export function ContentTree({ api, menuId, menuNodes, saved, canManage }: ContentTreeProps): React.ReactElement {
+export function ContentTree({ api, menuId, menuNodes, saved, canManage, onAddPage }: ContentTreeProps): React.ReactElement {
     const entries = useRef(new Map<string, Entry>([[ROOT, ROOT_ENTRY]]));
     const windows = useRef(new Map<string, Window>());
     const [rootLoaded, setRootLoaded] = useState(false);
     const [more, setMore] = useState<string | null>(null);
+    const [text, setText] = useState('');
     const inMenu = useMemo(() => contentIdsOf(menuNodes), [menuNodes]);
 
     const idsOf = (parentId: string): string[] => {
@@ -160,46 +164,50 @@ export function ContentTree({ api, menuId, menuNodes, saved, canManage }: Conten
         <div className="masilia-menus-content">
             <h2 className="masilia-menus-content__heading">{t('content.title')}</h2>
             <p className="masilia-menus-content__hint"><Muted>{t('content.hint')}</Muted></p>
-            <TreeShell
-                tree={tree}
-                label={t('content.title')}
-                footer={!rootLoaded
-                    ? <p role="status"><Muted><Spinner label={t('content.loading')} /> {t('content.loading')}</Muted></p>
-                    : items.length === 0 ? <p><Muted>{t('content.empty')}</Muted></p> : null}
-            >
-                {items.map((item) => {
-                    const entry = item.getItemData();
-                    if (isMore(entry)) {
+            <div className="masilia-menus-content__search"><ContentSearchField value={text} onChange={setText} /></div>
+            {searchTerm(text) !== null ? <ContentSearch api={api} menuId={menuId} text={text} inMenu={inMenu} saved={saved} canManage={canManage} onAdd={onAddPage} /> : null}
+            <div hidden={searchTerm(text) !== null}>
+                <TreeShell
+                    tree={tree}
+                    label={t('content.title')}
+                    footer={!rootLoaded
+                        ? <p role="status"><Muted><Spinner label={t('content.loading')} /> {t('content.loading')}</Muted></p>
+                        : items.length === 0 ? <p><Muted>{t('content.empty')}</Muted></p> : null}
+                >
+                    {items.map((item) => {
+                        const entry = item.getItemData();
+                        if (isMore(entry)) {
+                            return (
+                                <TreeRowShell key={item.getId()} item={item} muted>
+                                    <RowControls>
+                                        <Button type="tertiary" size="small" disabled={more !== null} onClick={() => void showMore(entry.parentId)}>{t('content.load_more')}</Button>
+                                    </RowControls>
+                                </TreeRowShell>
+                            );
+                        }
+                        if (!isPage(entry)) {
+                            return null;
+                        }
+                        const draggable = canManage && isDraggable(entry);
+
                         return (
-                            <TreeRowShell key={item.getId()} item={item} muted>
-                                <RowControls>
-                                    <Button type="tertiary" size="small" disabled={more !== null} onClick={() => void showMore(entry.parentId)}>{t('content.load_more')}</Button>
-                                </RowControls>
+                            <TreeRowShell key={item.getId()} item={item} muted={!isDraggable(entry)}>
+                                {draggable ? <span className="masilia-menus-item__handle" aria-label={t('content.drag', { name: entry.name })} role="img"><IconSvg name="drag" size="small" /></span> : <span className="masilia-menus-item__spacer" />}
+                                {entry.isContainer ? <span className="masilia-menus-item__toggle" aria-hidden="true"><IconSvg name={item.isExpanded() ? 'arrow-down' : 'arrow-right'} size="tiny" /></span> : <span className="masilia-menus-item__spacer" />}
+                                <span className="masilia-menus-item__main">
+                                    <IconSvg name={entry.eligible || !entry.isContainer ? 'file-text' : 'folder'} size="small" />
+                                    <span className="masilia-menus-item__name">{entry.name}</span>
+                                    {item.isLoading() ? <Spinner label={t('content.loading')} /> : null}
+                                </span>
+                                <span className="masilia-menus-item__badges">
+                                    {entry.hidden ? <Tag type="warning" size="small">{t('badge.hidden')}</Tag> : null}
+                                    {isDraggable(entry) && alreadyIn(entry, inMenu, saved) ? <Tag type="info" size="small">{t('content.in_menu')}</Tag> : null}
+                                </span>
                             </TreeRowShell>
                         );
-                    }
-                    if (!isPage(entry)) {
-                        return null;
-                    }
-                    const draggable = canManage && isDraggable(entry);
-
-                    return (
-                        <TreeRowShell key={item.getId()} item={item} muted={!isDraggable(entry)}>
-                            {draggable ? <span className="masilia-menus-item__handle" aria-label={t('content.drag', { name: entry.name })} role="img"><IconSvg name="drag" size="small" /></span> : <span className="masilia-menus-item__spacer" />}
-                            {entry.isContainer ? <span className="masilia-menus-item__toggle" aria-hidden="true"><IconSvg name={item.isExpanded() ? 'arrow-down' : 'arrow-right'} size="tiny" /></span> : <span className="masilia-menus-item__spacer" />}
-                            <span className="masilia-menus-item__main">
-                                <IconSvg name={entry.eligible || !entry.isContainer ? 'file-text' : 'folder'} size="small" />
-                                <span className="masilia-menus-item__name">{entry.name}</span>
-                                {item.isLoading() ? <Spinner label={t('content.loading')} /> : null}
-                            </span>
-                            <span className="masilia-menus-item__badges">
-                                {entry.hidden ? <Tag type="warning" size="small">{t('badge.hidden')}</Tag> : null}
-                                {isDraggable(entry) && alreadyIn(entry, inMenu, saved) ? <Tag type="info" size="small">{t('content.in_menu')}</Tag> : null}
-                            </span>
-                        </TreeRowShell>
-                    );
-                })}
-            </TreeShell>
+                    })}
+                </TreeShell>
+            </div>
         </div>
     );
 }

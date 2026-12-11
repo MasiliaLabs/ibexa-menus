@@ -105,4 +105,85 @@ final class KnpMenuFactoryTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         $other->addChild(array_values($root->getChildren())[0]);
     }
+
+    /** @return list<ResolvedItem> About (page 20, location 105) > Team (page 21, location 106); Blog (location 300); Docs (a link) */
+    private function site(): array
+    {
+        return [
+            new ResolvedItem(1, ItemKind::Content, 'location-105', 'About', 'https://x/about', null, ['locationId' => 105], [
+                new ResolvedItem(2, ItemKind::Content, 'location-106', 'Team', 'https://x/team', null, ['locationId' => 106]),
+            ]),
+            new ResolvedItem(3, ItemKind::Container, 'Group', 'Group', null, null, [], [
+                new ResolvedItem(4, ItemKind::Content, 'location-300', 'Blog', 'https://x/blog', null, ['locationId' => 300]),
+            ]),
+            new ResolvedItem(5, ItemKind::Link, 'Docs', 'Docs', '/docs', null, []),
+        ];
+    }
+
+    /**
+     * @param list<int> $path
+     *
+     * @return array<string, array{current: bool, trail: bool}> by the name of the item
+     */
+    private function marks(array $path): array
+    {
+        $root = (new KnpMenuFactory(new MenuFactory()))->create(new ResolvedMenu(7, 'Main menu', $this->site()), $path);
+        $marks = [];
+        $walk = static function (ItemInterface $item) use (&$walk, &$marks): void {
+            foreach ($item->getChildren() as $child) {
+                $marks[$child->getLabel()] = ['current' => $child->isCurrent() === true, 'trail' => $child->getExtra('inTrail') === true];
+                $walk($child);
+            }
+        };
+        $walk($root);
+
+        return $marks;
+    }
+
+    public function testWithoutAPageNothingIsMarked(): void
+    {
+        foreach ($this->marks([]) as $mark) {
+            self::assertSame(['current' => false, 'trail' => false], $mark);
+        }
+    }
+
+    public function testThePageThatIsShownIsCurrentAndTheItemsAboveItAreInTheTrail(): void
+    {
+        $marks = $this->marks([1, 2, 105, 106]);
+
+        self::assertSame(['current' => true, 'trail' => true], $marks['Team']);
+        self::assertSame(['current' => false, 'trail' => true], $marks['About'], 'the parent in the menu, and the page above in the content');
+        self::assertSame(['current' => false, 'trail' => false], $marks['Blog']);
+        self::assertSame(['current' => false, 'trail' => false], $marks['Group']);
+        self::assertSame(['current' => false, 'trail' => false], $marks['Docs']);
+    }
+
+    public function testAPageBelowAnItemOfTheMenuPutsThatItemInTheTrailWithoutAnyItemBeingCurrent(): void
+    {
+        $marks = $this->marks([1, 2, 105, 999]);
+
+        self::assertSame(['current' => false, 'trail' => true], $marks['About'], 'a page of the section that the menu does not list');
+        self::assertSame(['current' => false, 'trail' => false], $marks['Team']);
+    }
+
+    public function testTheGroupThatHoldsTheCurrentItemIsInTheTrail(): void
+    {
+        $marks = $this->marks([1, 300]);
+
+        self::assertSame(['current' => true, 'trail' => true], $marks['Blog']);
+        self::assertSame(['current' => false, 'trail' => true], $marks['Group'], 'a group has no page: it is in the trail for what it holds');
+        self::assertSame(['current' => false, 'trail' => false], $marks['About']);
+    }
+
+    public function testAPageThatIsTwiceInTheMenuIsCurrentOnce(): void
+    {
+        $root = (new KnpMenuFactory(new MenuFactory()))->create(new ResolvedMenu(7, 'Main', [
+            new ResolvedItem(1, ItemKind::Content, 'a', 'First', 'https://x/9', null, ['locationId' => 9]),
+            new ResolvedItem(2, ItemKind::Content, 'b', 'Second', 'https://x/9', null, ['locationId' => 9]),
+        ]), [1, 9]);
+
+        $current = array_values(array_filter($root->getChildren(), static fn (ItemInterface $item): bool => $item->isCurrent() === true));
+        self::assertCount(1, $current);
+        self::assertSame('First', $current[0]->getLabel());
+    }
 }

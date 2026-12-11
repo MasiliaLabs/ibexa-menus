@@ -8,8 +8,10 @@ use Masilia\Contracts\IbexaMenus\MenuResolver;
 use Masilia\Contracts\IbexaMenus\MenuService;
 use Masilia\Contracts\IbexaMenus\Value\Item;
 use Masilia\Contracts\IbexaMenus\Value\ItemKind;
+use Masilia\Contracts\IbexaMenus\Value\Menu;
 use Masilia\Contracts\IbexaMenus\Value\ResolvedItem;
 use Masilia\Contracts\IbexaMenus\Value\ResolvedMenu;
+use Masilia\IbexaMenus\Scope\Scopes;
 
 /**
  * The menu of a site as the current visitor sees it: the language chosen, the content looked up as the visitor, and what the visitor may
@@ -23,12 +25,42 @@ final readonly class DefaultMenuResolver implements MenuResolver
         private MenuService $menus,
         private ContentLinkResolver $links,
         private ResolverContext $context,
+        private Scopes $scopes,
     ) {
     }
 
     public function resolve(string $type, int $rootLocationId): ?ResolvedMenu
     {
-        $menu = $this->menus->findMenu($type, $rootLocationId);
+        if ($rootLocationId === $this->context->rootLocationId()) {
+            return $this->resolveCurrent($type);
+        }
+
+        // The site of another root: its menu, else the menu of every site.
+        return $this->resolved($this->menus->findMenu($type, $rootLocationId) ?? $this->menus->findMenuForScope($type, null));
+    }
+
+    public function resolveCurrent(string $type): ?ResolvedMenu
+    {
+        $siteAccess = $this->context->siteAccess();
+        foreach ($siteAccess === null ? [] : $this->scopes->chainOf($siteAccess) as $scope) {
+            if ($scope === null) {
+                continue;
+            }
+            $menu = $this->menus->findMenuForScope($type, $scope);
+            if ($menu !== null) {
+                return $this->resolved($menu);
+            }
+        }
+
+        // Then the menu that only knows the root of the site, then the one of every site.
+        $root = $this->context->rootLocationId();
+        $menu = $root === null ? null : $this->menus->findMenu($type, $root);
+
+        return $this->resolved($menu ?? $this->menus->findMenuForScope($type, null));
+    }
+
+    private function resolved(?Menu $menu): ?ResolvedMenu
+    {
         if ($menu === null) {
             return null;
         }

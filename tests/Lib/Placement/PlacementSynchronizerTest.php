@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Masilia\IbexaMenus\Tests\Lib\Placement;
 
+use Ibexa\Contracts\Core\Repository\PermissionResolver;
 use Masilia\Contracts\IbexaMenus\Exception\VersionConflict;
 use Masilia\Contracts\IbexaMenus\MenuService;
 use Masilia\Contracts\IbexaMenus\Value\Item;
@@ -15,9 +16,12 @@ use Masilia\Contracts\IbexaMenus\Value\Placement;
 use Masilia\IbexaMenus\Persistence\DoctrineMenuService;
 use Masilia\IbexaMenus\Placement\PlacementPlanner;
 use Masilia\IbexaMenus\Placement\PlacementSynchronizer;
+use Masilia\IbexaMenus\Security\MenuAccess;
 use Masilia\IbexaMenus\Tests\Support\FixedAffectedMenus;
 use Masilia\IbexaMenus\Tests\Support\FixedLanguages;
 use Masilia\IbexaMenus\Tests\Support\InMemoryMenuRepository;
+use Masilia\IbexaMenus\Tests\Support\Installation;
+use Masilia\IbexaMenus\Tests\Support\Permissions;
 use Masilia\IbexaMenus\Tests\Support\RecordingInvalidator;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\AbstractLogger;
@@ -36,7 +40,7 @@ final class PlacementSynchronizerTest extends TestCase
     protected function setUp(): void
     {
         $repository = new InMemoryMenuRepository();
-        $this->service = new DoctrineMenuService($repository, new FixedLanguages(), new RecordingInvalidator($repository));
+        $this->service = new DoctrineMenuService($repository, new FixedLanguages(), new RecordingInvalidator($repository), Installation::scopes());
         $this->logs = [];
     }
 
@@ -60,9 +64,15 @@ final class PlacementSynchronizerTest extends TestCase
         $this->logs[] = [$level, $message];
     }
 
-    private function synchronizer(?MenuService $menus = null, array $affected = []): PlacementSynchronizer
+    private function synchronizer(?MenuService $menus = null, array $affected = [], ?MenuAccess $access = null): PlacementSynchronizer
     {
-        return new PlacementSynchronizer($menus ?? $this->service, new PlacementPlanner(), new FixedAffectedMenus($affected), $this->logger());
+        return new PlacementSynchronizer($menus ?? $this->service, new PlacementPlanner(), new FixedAffectedMenus($affected), $this->logger(), $access ?? Permissions::all($this->createStub(PermissionResolver::class)));
+    }
+
+    /** @param array<string, bool|list<string>> $policies */
+    private function user(array $policies): MenuAccess
+    {
+        return Permissions::access($this->createStub(PermissionResolver::class), $policies);
     }
 
     /**
@@ -70,9 +80,9 @@ final class PlacementSynchronizerTest extends TestCase
      *
      * @return array{int, int} the id of the menu and of the group
      */
-    private function menu(string $type = 'main', int $root = 62): array
+    private function menu(string $type = 'main', int $root = 62, ?string $scope = null): array
     {
-        $menu = $this->service->createMenu(new MenuDraft('Menu '.$type, $type, $root));
+        $menu = $this->service->createMenu(new MenuDraft('Menu '.$type, $type, $root, null, $scope));
         $result = $this->service->saveTree($menu->id, [
             new ItemDraft(ItemKind::Link, LocalizedText::of(['eng-GB' => 'Home']), LocalizedText::of(['eng-GB' => '/']), null, true, null, null, 'home'),
             new ItemDraft(ItemKind::Container, LocalizedText::of(['eng-GB' => 'Group']), LocalizedText::empty(), null, true, null, null, 'group', null, [
@@ -122,6 +132,43 @@ final class PlacementSynchronizerTest extends TestCase
 
         self::assertSame('Home Group(Docs page12)', $this->outline($menu));
         self::assertSame([], $this->logs);
+    }
+
+    public function testAMenuTheUserMayNotPlaceInIsLeftAsItIsAndSaysSo(): void
+    {
+        [$menu, $group] = $this->menu('main', 62, 'site_group');
+
+        $this->synchronizer(access: $this->user(['place' => ['mattcch']]))->sync(self::CONTENT, [new Placement(null, $menu, $group, 1)], null);
+
+        self::assertSame('Home Group(Docs)', $this->outline($menu), 'a forged or stale form cannot put a page in the menu of a site that the user does not have');
+        self::assertSame('info', $this->logs[0][0]);
+        self::assertStringContainsString('left as it is', $this->logs[0][1]);
+    }
+
+    public function testPlaceOnOneSiteaccessOfTheSiteOrManageIsEnough(): void
+    {
+        foreach ([['place' => ['site_ar']], ['manage' => ['site_fr']], ['manage' => true]] as $policies) {
+            [$menu, $group] = $this->menu('main'.json_encode($policies), 62, 'site_group');
+
+            $this->synchronizer(access: $this->user($policies))->sync(self::CONTENT, [new Placement(null, $menu, $group, 1)], null);
+
+            self::assertSame('Home Group(Docs page12)', $this->outline($menu), json_encode($policies));
+        }
+    }
+
+    public function testAPageInTheMenusOfTwoSitesKeepsItsPlaceInTheOtherWhenAnEditorOfOneSiteChangesIt(): void
+    {
+        [$ours, $ourGroup] = $this->menu('main', 62, 'site_group');
+        [$theirs, $theirGroup] = $this->menu('main', 795, 'mattcch_group');
+        $both = [new Placement(null, $ours, $ourGroup, 1), new Placement(null, $theirs, $theirGroup, 1)];
+        $this->synchronizer()->sync(self::CONTENT, $both, null);
+        self::assertSame('Home Group(Docs page12)', $this->outline($theirs));
+
+        // The editor of the site "site" sees only the menus of that site: the form says nothing of the other menu, and the page leaves ours.
+        $this->synchronizer(access: $this->user(['place' => ['site']]))->sync(self::CONTENT, [], $both);
+
+        self::assertSame('Home Group(Docs)', $this->outline($ours));
+        self::assertSame('Home Group(Docs page12)', $this->outline($theirs), 'the other site is not touched');
     }
 
     public function testThePublishAgainChangesNothing(): void

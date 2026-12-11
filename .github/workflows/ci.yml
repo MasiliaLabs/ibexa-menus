@@ -9,7 +9,38 @@ jobs:
     php:
         uses: MasiliaLabs/ibexa-dev-tools/.github/workflows/php.yml@1.0.3
         with:
-            extensions: curl, dom, gd, intl, pdo_mysql, sodium, xsl
+            extensions: curl, dom, gd, intl, pdo_mysql, pdo_sqlite, sodium, xsl
+
+    database:
+        name: Database (MariaDB)
+        runs-on: ubuntu-latest
+        services:
+            mariadb:
+                image: mariadb:10.11
+                env:
+                    MARIADB_ROOT_PASSWORD: root
+                    MARIADB_DATABASE: menus_test
+                ports:
+                    - 3306:3306
+                options: >-
+                    --health-cmd="healthcheck.sh --connect --innodb_initialized"
+                    --health-interval=5s
+                    --health-timeout=5s
+                    --health-retries=20
+        env:
+            # A throw-away database: its tables are dropped and created again by the tests.
+            MENUS_TEST_DATABASE_URL: mysql://root:root@127.0.0.1:3306/menus_test?serverVersion=10.11.0-MariaDB&charset=utf8mb4
+        steps:
+            - uses: actions/checkout@v4
+            - uses: shivammathur/setup-php@v2
+              with:
+                  php-version: '8.3'
+                  extensions: curl, dom, gd, intl, pdo_mysql, sodium, xsl
+                  coverage: none
+            - run: composer install --no-interaction --no-progress --no-plugins --no-scripts --ignore-platform-reqs
+            # The migrations of the package on the database of a site that ran the Novactive menu manager and on one that has no menus, the
+            # lock of a menu while it is saved, the history: what the tests of the other job cannot reach, because they need a real server.
+            - run: vendor/bin/phpunit --group mariadb --fail-on-skipped
 
     admin:
         name: Admin scripts
@@ -37,3 +68,22 @@ jobs:
                   node-version: '24'
             # The tests need no package: Node reads the TypeScript sources as they are.
             - run: node --experimental-strip-types --import ./test-hooks/register.mjs --test menus/*.test.ts field/*.test.ts
+
+    # The admin scripts type-checked against the kit that Composer resolves (its aliases are paths to vendor/ in tsconfig.json); the types of
+    # React and of the tree component are installed for the check only, a host builds the scripts with what it has.
+    types:
+        name: Type check
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+            - uses: shivammathur/setup-php@v2
+              with:
+                  php-version: '8.3'
+                  coverage: none
+            - run: composer install --no-interaction --no-progress --no-plugins --no-scripts --ignore-platform-reqs
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: '24'
+            # At the root: the kit is under vendor/, and finds React by looking upward from there.
+            - run: npm install --no-save --no-package-lock typescript@~5.9 @types/react@^19 @types/react-dom@^19 @headless-tree/core@^1.8 @headless-tree/react@^1.8
+            - run: npx tsc -p src/bundle/Resources/public/admin/tsconfig.json

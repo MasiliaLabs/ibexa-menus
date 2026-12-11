@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Masilia\IbexaMenus\Tests\Bundle\Controller;
 
 use Ibexa\Contracts\Core\Repository\LanguageService;
+use Ibexa\Contracts\Core\Repository\PermissionResolver;
 use Ibexa\Contracts\Core\Repository\Values\Content\Language;
 use Ibexa\Contracts\Core\SiteAccess\ConfigResolverInterface;
 use Ibexa\Core\MVC\Symfony\Security\Authorization\Attribute;
@@ -17,10 +18,18 @@ use Masilia\Contracts\IbexaMenus\Value\MenuDraft;
 use Masilia\IbexaMenus\Api\ContentSummary;
 use Masilia\IbexaMenus\Api\LocationSummary;
 use Masilia\IbexaMenus\Api\TreeMapper;
+use Masilia\IbexaMenus\Exchange\MenuExporter;
+use Masilia\IbexaMenus\History\MenuHistory;
+use Masilia\IbexaMenus\History\RepositoryRevisionRecorder;
 use Masilia\IbexaMenus\Persistence\DoctrineMenuService;
 use Masilia\IbexaMenus\Tests\Support\FakeContentSummaries;
+use Masilia\IbexaMenus\Tests\Support\FixedContentReferences;
+use Masilia\IbexaMenus\Tests\Support\FixedHistorySettings;
 use Masilia\IbexaMenus\Tests\Support\FixedLanguages;
+use Masilia\IbexaMenus\Tests\Support\FixedRevisionAuthors;
 use Masilia\IbexaMenus\Tests\Support\InMemoryMenuRepository;
+use Masilia\IbexaMenus\Tests\Support\Installation;
+use Masilia\IbexaMenus\Tests\Support\Permissions;
 use Masilia\IbexaMenus\Tests\Support\RecordingInvalidator;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\Container;
@@ -34,14 +43,21 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 final class MenusApiControllerTest extends TestCase
 {
     private MenuService $service;
+    private MenuHistory $history;
 
     protected function setUp(): void
     {
-        $this->service = new DoctrineMenuService(new InMemoryMenuRepository(), new FixedLanguages(), new RecordingInvalidator(new InMemoryMenuRepository()));
+        $repository = new InMemoryMenuRepository();
+        $authors = new FixedRevisionAuthors(14);
+        $this->service = new DoctrineMenuService($repository, new FixedLanguages(), new RecordingInvalidator($repository), Installation::scopes(), new RepositoryRevisionRecorder($repository, new FixedHistorySettings(20), $authors));
+        $this->history = new MenuHistory($this->service, $repository, $authors);
     }
 
-    /** @param list<string> $granted the functions of the module masilia_menu that the user has */
-    private function controller(array $granted = ['view', 'manage']): MenusApiController
+    /**
+     * @param list<string>                $granted the functions of the module masilia_menu that the user has, without limitation
+     * @param array<string, list<string>> $limited the functions that the user has for some siteaccesses only (limitation SiteAccess)
+     */
+    private function controller(array $granted = ['view', 'manage'], array $limited = []): MenusApiController
     {
         $languages = $this->createStub(LanguageService::class);
         $languages->method('loadLanguages')->willReturn([
@@ -62,10 +78,14 @@ final class MenusApiControllerTest extends TestCase
             $languages,
             $config,
             $translator,
+            Installation::scopes(),
+            Permissions::access($this->createStub(PermissionResolver::class), array_fill_keys($granted, true) + $limited),
+            $this->history,
+            new MenuExporter($this->service, new FixedLanguages(), new FixedContentReferences()),
         );
 
         $authorization = $this->createStub(AuthorizationCheckerInterface::class);
-        $authorization->method('isGranted')->willReturnCallback(static fn (mixed $attribute): bool => !$attribute instanceof Attribute || ($attribute->module === 'masilia_menu' && \in_array($attribute->function, $granted, true)));
+        $authorization->method('isGranted')->willReturnCallback(static fn (mixed $attribute): bool => !$attribute instanceof Attribute || ($attribute->module === 'masilia_menu' && (\in_array($attribute->function, $granted, true) || isset($limited[$attribute->function]))));
         $container = new Container();
         $container->set('security.authorization_checker', $authorization);
         $controller->setContainer($container);
@@ -116,6 +136,101 @@ final class MenusApiControllerTest extends TestCase
         self::assertNull($data['menus'][1]['root'], 'A root that cannot be read is no name.');
         self::assertTrue($data['canManage']);
         self::assertFalse($this->json($this->controller(['view'])->list())['canManage']);
+    }
+
+    public function testTheListOffersTheScopesAndSuggestsTheSiteOfAMenuOfBeforeTheScopes(): void
+    {
+        $this->seed();
+        $this->service->createMenu(new MenuDraft('Arabic', 'main', null, null, 'site_ar'));
+        $this->service->createMenu(new MenuDraft('Unknown root', 'special', 999));
+
+        $data = $this->json($this->controller()->list());
+        $menus = array_column($data['menus'], null, 'name');
+
+        self::assertSame('site_group', $menus['Main']['suggestedScope'], 'root 62 is the root of one site: saving the menu with it gives the menu that site');
+        self::assertNull($menus['Main']['scope']);
+        self::assertSame('site_ar', $menus['Arabic']['scope']);
+        self::assertNull($menus['Arabic']['suggestedScope'], 'a menu that has a scope has nothing to suggest');
+        self::assertNull($menus['Unknown root']['suggestedScope'], 'no site has this root');
+        self::assertContains(['id' => null, 'canCreate' => true, 'kind' => 'all', 'site' => null, 'siteaccesses' => ['africa_integrates', 'mattcch', 'site', 'site_ar', 'site_fr'], 'root' => null], $data['scopes']);
+        $site = array_values(array_filter($data['scopes'], static fn (array $scope): bool => $scope['id'] === 'site_group'))[0];
+        self::assertSame(['site', ['site', 'site_ar', 'site_fr'], ['id' => 62, 'name' => 'Home']], [$site['kind'], $site['siteaccesses'], $site['root']]);
+    }
+
+    public function testAMenuForASiteaccessIsCreatedAndTheSameScopeTwiceIs409(): void
+    {
+        $created = $this->json($this->controller()->create($this->request('POST', ['name' => 'Arabic', 'type' => 'main', 'scope' => 'site_ar'])));
+
+        self::assertSame('site_ar', $created['menu']['scope']);
+        self::assertSame(62, $created['menu']['rootLocationId'], 'the root follows from the scope');
+        $again = $this->controller()->create($this->request('POST', ['name' => 'Again', 'type' => 'main', 'scope' => 'site_ar']));
+        self::assertSame(409, $again->getStatusCode());
+        self::assertSame(201, $this->controller()->create($this->request('POST', ['name' => 'Its site', 'type' => 'main', 'scope' => 'site_group']))->getStatusCode(), 'a site and one of its siteaccesses may both have a menu of a type');
+        self::assertSame(422, $this->controller()->create($this->request('POST', ['name' => 'Nowhere', 'type' => 'main', 'scope' => 'nowhere']))->getStatusCode());
+    }
+
+    public function testSavingTheHeaderWithAScopeMovesTheMenuToIt(): void
+    {
+        $id = $this->seed();
+        $version = $this->json($this->controller()->load($id))['version'];
+
+        $saved = $this->json($this->controller()->save($this->request('PUT', ['version' => $version, 'items' => $this->json($this->controller()->load($id))['items'], 'menu' => ['name' => 'Main', 'type' => 'main', 'scope' => 'site_group']]), $id));
+
+        self::assertSame(['site_group', 62], [$saved['menu']['scope'], $saved['menu']['rootLocationId']], 'a menu of before the scopes is given its site');
+    }
+
+    public function testALimitedUserSeesAndChangesTheMenusOfTheirSiteaccessesOnly(): void
+    {
+        $arabic = $this->service->createMenu(new MenuDraft('Arabic', 'main', null, null, 'site_ar'));
+        $mattcch = $this->service->createMenu(new MenuDraft('Mattcch', 'main', null, null, 'mattcch_group'));
+        $every = $this->service->createMenu(new MenuDraft('Every site', 'footer'));
+        $user = $this->controller([], ['view' => ['site_ar'], 'manage' => ['site_ar']]);
+
+        $list = $this->json($user->list());
+        $menus = array_column($list['menus'], null, 'name');
+
+        self::assertSame(['Arabic'], array_keys($menus), 'a menu of another site, or for every site, is not even listed');
+        self::assertTrue($menus['Arabic']['canManage']);
+        self::assertTrue($list['canManage'], 'the user may change some menus');
+        $scopes = array_column($list['scopes'], 'canCreate', 'id');
+        self::assertSame([true, true, false, false], [$scopes['site_ar'], $scopes['site_group'], $scopes['mattcch_group'], $scopes[null]], 'a site needs one of its siteaccesses, every site needs all of them');
+    }
+
+    public function testEachRouteRefusesAMenuTheUserMayNotReachWith403(): void
+    {
+        $mattcch = $this->service->createMenu(new MenuDraft('Mattcch', 'main', null, null, 'mattcch_group'));
+        $version = $this->service->loadTree($mattcch->id)->version;
+        $user = $this->controller([], ['view' => ['site_ar'], 'manage' => ['site_ar']]);
+
+        self::assertSame(403, $user->load($mattcch->id)->getStatusCode());
+        self::assertSame(403, $user->save($this->request('PUT', ['version' => $version, 'items' => []]), $mattcch->id)->getStatusCode());
+        self::assertSame(403, $user->delete($mattcch->id)->getStatusCode());
+        self::assertSame(403, $user->create($this->request('POST', ['name' => 'New', 'type' => 'footer', 'scope' => 'mattcch_group']))->getStatusCode());
+        self::assertSame(403, $user->create($this->request('POST', ['name' => 'New', 'type' => 'footer', 'scope' => null]))->getStatusCode(), 'every site needs every siteaccess');
+        self::assertSame(201, $user->create($this->request('POST', ['name' => 'New', 'type' => 'footer', 'scope' => 'site_ar']))->getStatusCode());
+        self::assertSame($mattcch->name, $this->service->loadMenu($mattcch->id)->name, 'nothing was changed');
+    }
+
+    public function testAUserWhoMayOnlyViewReadsButDoesNotChange(): void
+    {
+        $arabic = $this->service->createMenu(new MenuDraft('Arabic', 'main', null, null, 'site_ar'));
+        $viewer = $this->controller([], ['view' => ['site_ar'], 'manage' => ['mattcch']]);
+
+        self::assertSame(200, $viewer->load($arabic->id)->getStatusCode());
+        self::assertFalse($this->json($viewer->load($arabic->id))['menu']['canManage']);
+        self::assertSame(403, $viewer->delete($arabic->id)->getStatusCode());
+    }
+
+    public function testMovingAMenuToAnotherScopeNeedsTheRightThereToo(): void
+    {
+        $arabic = $this->service->createMenu(new MenuDraft('Arabic', 'main', null, null, 'site_ar'));
+        $tree = $this->service->loadTree($arabic->id);
+        $user = $this->controller([], ['view' => ['site_ar', 'mattcch'], 'manage' => ['site_ar']]);
+        $header = static fn (string $scope): array => ['version' => $tree->version, 'items' => [], 'menu' => ['name' => 'Arabic', 'type' => 'main', 'scope' => $scope]];
+
+        self::assertSame(403, $user->save($this->request('PUT', $header('mattcch_group')), $arabic->id)->getStatusCode());
+        self::assertSame('site_ar', $this->service->loadMenu($arabic->id)->scope);
+        self::assertSame(200, $user->save($this->request('PUT', $header('site_ar')), $arabic->id)->getStatusCode());
     }
 
     public function testAMenuIsLoadedWithItsTreeAndTheStateOfTheContent(): void
@@ -269,5 +384,103 @@ final class MenusApiControllerTest extends TestCase
         $this->expectException(AccessDeniedException::class);
 
         $this->controller([])->performAccessCheck();
+    }
+
+    /** @return array{0: int, 1: string} the id of a menu with two saves in its history and the version it is in */
+    private function seedWithHistory(): array
+    {
+        $id = $this->seed();
+        $tree = $this->service->loadTree($id);
+        $this->service->saveTree($id, [new ItemDraft(ItemKind::Link, LocalizedText::of(['eng-GB' => 'Docs']), LocalizedText::of(['eng-GB' => '/docs']), key: 'docs')], $tree->version);
+
+        return [$id, $this->service->loadTree($id)->version];
+    }
+
+    public function testTheHistoryOfAMenuIsListedNewestFirstWithWhoAndWhat(): void
+    {
+        [$id] = $this->seedWithHistory();
+
+        $data = $this->json($this->controller(['view'])->revisions($id));
+
+        $revisions = $data['revisions'];
+        self::assertCount(3, $revisions, 'the baseline, then the two saves');
+        self::assertTrue($revisions[0]['current']);
+        self::assertSame([14, 14, null], array_column($revisions, 'userId'));
+        self::assertSame('Editor Edith', $revisions[0]['userName']);
+        self::assertTrue($revisions[2]['baseline']);
+        self::assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2}T/', $revisions[0]['createdAt']);
+        self::assertSame(1, $revisions[0]['summary']['added']);
+    }
+
+    public function testTheHistoryNeedsTheRightToSeeTheMenu(): void
+    {
+        [$id] = $this->seedWithHistory();
+
+        self::assertSame(403, $this->controller([], ['view' => ['mattcch']])->revisions($id)->getStatusCode(), 'a menu of another site');
+        self::assertSame(404, $this->controller()->revisions(9999)->getStatusCode());
+    }
+
+    public function testARevisionIsRestoredAsASaveOverTheVersionTheEditorRead(): void
+    {
+        [$id, $version] = $this->seedWithHistory();
+        $revisions = $this->json($this->controller()->revisions($id))['revisions'];
+
+        $response = $this->controller()->restore($this->request('POST', ['version' => $version]), $id, $revisions[1]['id']);
+
+        self::assertSame(200, $response->getStatusCode());
+        $data = $this->json($response);
+        self::assertSame(['Group'], array_map(static fn (array $item): string => $item['name']['eng-GB'], $data['items']), 'the menu is as the first save left it');
+        self::assertNotSame($version, $data['version']);
+    }
+
+    public function testARestoreNeedsManageAndAVersionAndAKnownRevision(): void
+    {
+        [$id, $version] = $this->seedWithHistory();
+        $revision = $this->json($this->controller()->revisions($id))['revisions'][1]['id'];
+
+        try {
+            $this->controller(['view'])->restore($this->request('POST', ['version' => $version]), $id, $revision);
+            self::fail('A user who may only view restored a revision.');
+        } catch (AccessDeniedException) {
+        }
+        self::assertSame(403, $this->controller([], ['view' => ['site'], 'manage' => ['mattcch']])->restore($this->request('POST', ['version' => $version]), $id, $revision)->getStatusCode(), 'manage of another site');
+        self::assertSame(400, $this->controller()->restore($this->request('POST', []), $id, $revision)->getStatusCode());
+        self::assertSame(404, $this->controller()->restore($this->request('POST', ['version' => $version]), $id, 9999)->getStatusCode());
+        self::assertSame(404, $this->controller()->restore($this->request('POST', ['version' => $version]), 9999, $revision)->getStatusCode());
+        self::assertSame($version, $this->service->loadTree($id)->version, 'nothing was changed');
+    }
+
+    public function testARestoreOverAMenuThatChangedSinceIsAConflict(): void
+    {
+        [$id, $version] = $this->seedWithHistory();
+        $revision = $this->json($this->controller()->revisions($id))['revisions'][1]['id'];
+
+        $response = $this->controller()->restore($this->request('POST', ['version' => 'a-stale-version']), $id, $revision);
+
+        self::assertSame(409, $response->getStatusCode());
+        self::assertSame('version_conflict', $this->json($response)['error']['code']);
+        self::assertSame($version, $this->service->loadTree($id)->version);
+    }
+
+    public function testAMenuIsExportedAsTheFileOfTheConsoleWithAFileName(): void
+    {
+        $id = $this->seed();
+
+        $response = $this->controller(['view'])->export($id);
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame('attachment; filename="menu-main-'.$id.'.json"', $response->headers->get('Content-Disposition'));
+        $document = json_decode((string) $response->getContent(), true, 512, \JSON_THROW_ON_ERROR);
+        self::assertSame('masilia-menus/1', $document['format']);
+        self::assertSame(['Main'], array_column($document['menus'], 'name'), 'only this menu');
+        self::assertSame('Group', $document['menus'][0]['items'][0]['name']['eng-GB'] ?? $document['menus'][0]['items'][0]['name']);
+    }
+
+    public function testAMenuOfAnotherSiteIsNotExportedAndOneThatDoesNotExistIsNotFound(): void
+    {
+        $id = $this->seed();
+
+        self::assertSame(403, $this->controller([], ['view' => ['mattcch']])->export($id)->getStatusCode());
+        self::assertSame(404, $this->controller()->export(9999)->getStatusCode());
     }
 }

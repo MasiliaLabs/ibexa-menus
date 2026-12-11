@@ -77,11 +77,6 @@
         <target>Type</target>
         <note>key: column.type</note>
       </trans-unit>
-      <trans-unit id="column.root" resname="column.root">
-        <source>column.root</source>
-        <target>Site root</target>
-        <note>key: column.root</note>
-      </trans-unit>
       <trans-unit id="column.items" resname="column.items">
         <source>column.items</source>
         <target>Items</target>
@@ -91,11 +86,6 @@
         <source>column.actions</source>
         <target>Actions</target>
         <note>key: column.actions</note>
-      </trans-unit>
-      <trans-unit id="root.none" resname="root.none">
-        <source>root.none</source>
-        <target>Every site</target>
-        <note>key: root.none</note>
       </trans-unit>
       <trans-unit id="type.none" resname="type.none">
         <source>type.none</source>
@@ -207,20 +197,55 @@
         <target>What the site uses the menu for: the main menu, the footer…</target>
         <note>key: field.type.hint</note>
       </trans-unit>
-      <trans-unit id="field.root" resname="field.root">
-        <source>field.root</source>
-        <target>Site root</target>
-        <note>key: field.root</note>
+      <trans-unit id="column.scope" resname="column.scope">
+        <source>column.scope</source>
+        <target>Site</target>
+        <note>key: column.scope</note>
       </trans-unit>
-      <trans-unit id="field.root.hint" resname="field.root.hint">
-        <source>field.root.hint</source>
-        <target>The menu is shown on the site that starts here. Leave it empty for every site.</target>
-        <note>key: field.root.hint</note>
+      <trans-unit id="scope.all" resname="scope.all">
+        <source>scope.all</source>
+        <target>Every site</target>
+        <note>key: scope.all</note>
       </trans-unit>
-      <trans-unit id="field.root.title" resname="field.root.title">
-        <source>field.root.title</source>
-        <target>Choose the root of the site</target>
-        <note>key: field.root.title</note>
+      <trans-unit id="scope.site" resname="scope.site">
+        <source>scope.site</source>
+        <target>Site “%name%” (%siteaccesses%)</target>
+        <note>key: scope.site</note>
+      </trans-unit>
+      <trans-unit id="scope.siteaccess" resname="scope.siteaccess">
+        <source>scope.siteaccess</source>
+        <target>Only the siteaccess “%name%”</target>
+        <note>key: scope.siteaccess</note>
+      </trans-unit>
+      <trans-unit id="scope.legacy" resname="scope.legacy">
+        <source>scope.legacy</source>
+        <target>Location %root% (not a site yet)</target>
+        <note>key: scope.legacy</note>
+      </trans-unit>
+      <trans-unit id="scope.unknown" resname="scope.unknown">
+        <source>scope.unknown</source>
+        <target>“%name%” (no longer a site)</target>
+        <note>key: scope.unknown</note>
+      </trans-unit>
+      <trans-unit id="scope.keep_root" resname="scope.keep_root">
+        <source>scope.keep_root</source>
+        <target>Keep the location %root% (no site has it)</target>
+        <note>key: scope.keep_root</note>
+      </trans-unit>
+      <trans-unit id="field.scope" resname="field.scope">
+        <source>field.scope</source>
+        <target>Site</target>
+        <note>key: field.scope</note>
+      </trans-unit>
+      <trans-unit id="field.scope.hint" resname="field.scope.hint">
+        <source>field.scope.hint</source>
+        <target>Where the menu is shown: every site, a site, or only one of its siteaccesses. A menu for a siteaccess takes the place of the menu of its site there.</target>
+        <note>key: field.scope.hint</note>
+      </trans-unit>
+      <trans-unit id="field.scope.hint_legacy" resname="field.scope.hint_legacy">
+        <source>field.scope.hint_legacy</source>
+        <target>This menu belongs to a location, not to a site. Saving it gives it the site chosen here.</target>
+        <note>key: field.scope.hint_legacy</note>
       </trans-unit>
       <trans-unit id="field.picker.choose" resname="field.picker.choose">
         <source>field.picker.choose</source>
@@ -567,6 +592,21 @@
         <target>The menus are set in the main language of the page. Edit that language to change them.</target>
         <note>key: field.read_only</note>
       </trans-unit>
+      <trans-unit id="field.menu_read_only" resname="field.menu_read_only">
+        <source>field.menu_read_only</source>
+        <target>You may not place pages in this menu: its place for this page stays as it is.</target>
+        <note>key: field.menu_read_only</note>
+      </trans-unit>
+      <trans-unit id="field.loading" resname="field.loading">
+        <source>field.loading</source>
+        <target>Loading the menu…</target>
+        <note>key: field.loading</note>
+      </trans-unit>
+      <trans-unit id="field.load_failed" resname="field.load_failed">
+        <source>field.load_failed</source>
+        <target>The menu could not be loaded.</target>
+        <note>key: field.load_failed</note>
+      </trans-unit>
       <trans-unit id="placement.none" resname="placement.none">
         <source>placement.none</source>
         <target>This page is in no menu.</target>
@@ -631,6 +671,151 @@
         <source>field.this_page</source>
         <target>This page</target>
         <note>key: field.this_page</note>
+      </trans-unit>
+      <trans-unit id="editor.history" resname="editor.history">
+        <source>editor.history</source>
+        <target>History</target>
+        <note>key: editor.history</note>
+      </trans-unit>
+      <trans-unit id="history.load_failed" resname="history.load_failed">
+        <source>history.load_failed</source>
+        <target>The history could not be loaded.</target>
+        <note>key: history.load_failed</note>
+      </trans-unit>
+      <trans-unit id="history.empty" resname="history.empty">
+        <source>history.empty</source>
+        <target>Nothing was saved since the history began.</target>
+        <note>key: history.empty</note>
+      </trans-unit>
+      <trans-unit id="history.when" resname="history.when">
+        <source>history.when</source>
+        <target>When</target>
+        <note>key: history.when</note>
+      </trans-unit>
+      <trans-unit id="history.who" resname="history.who">
+        <source>history.who</source>
+        <target>Who</target>
+        <note>key: history.who</note>
+      </trans-unit>
+      <trans-unit id="history.what" resname="history.what">
+        <source>history.what</source>
+        <target>What changed</target>
+        <note>key: history.what</note>
+      </trans-unit>
+      <trans-unit id="history.current" resname="history.current">
+        <source>history.current</source>
+        <target>Current</target>
+        <note>key: history.current</note>
+      </trans-unit>
+      <trans-unit id="history.baseline" resname="history.baseline">
+        <source>history.baseline</source>
+        <target>The menu before the history began</target>
+        <note>key: history.baseline</note>
+      </trans-unit>
+      <trans-unit id="history.added" resname="history.added">
+        <source>history.added</source>
+        <target>%count% added</target>
+        <note>key: history.added</note>
+      </trans-unit>
+      <trans-unit id="history.removed" resname="history.removed">
+        <source>history.removed</source>
+        <target>%count% removed</target>
+        <note>key: history.removed</note>
+      </trans-unit>
+      <trans-unit id="history.moved" resname="history.moved">
+        <source>history.moved</source>
+        <target>%count% moved</target>
+        <note>key: history.moved</note>
+      </trans-unit>
+      <trans-unit id="history.changed" resname="history.changed">
+        <source>history.changed</source>
+        <target>%count% changed</target>
+        <note>key: history.changed</note>
+      </trans-unit>
+      <trans-unit id="history.header" resname="history.header">
+        <source>history.header</source>
+        <target>settings changed</target>
+        <note>key: history.header</note>
+      </trans-unit>
+      <trans-unit id="history.user_unknown" resname="history.user_unknown">
+        <source>history.user_unknown</source>
+        <target>User %id%</target>
+        <note>key: history.user_unknown</note>
+      </trans-unit>
+      <trans-unit id="history.restore" resname="history.restore">
+        <source>history.restore</source>
+        <target>Restore</target>
+        <note>key: history.restore</note>
+      </trans-unit>
+      <trans-unit id="history.restore.title" resname="history.restore.title">
+        <source>history.restore.title</source>
+        <target>Restore the menu as it was on %when%?</target>
+        <note>key: history.restore.title</note>
+      </trans-unit>
+      <trans-unit id="history.restore.text" resname="history.restore.text">
+        <source>history.restore.text</source>
+        <target>The items of the menu go back to that state. This is a change like any other: it is saved too, so you can come back to what the menu is now. The settings of the menu (name, type, site) stay as they are.</target>
+        <note>key: history.restore.text</note>
+      </trans-unit>
+      <trans-unit id="history.restore.save_first" resname="history.restore.save_first">
+        <source>history.restore.save_first</source>
+        <target>Save or discard your changes to restore an earlier state.</target>
+        <note>key: history.restore.save_first</note>
+      </trans-unit>
+      <trans-unit id="history.restored" resname="history.restored">
+        <source>history.restored</source>
+        <target>The menu was restored.</target>
+        <note>key: history.restored</note>
+      </trans-unit>
+      <trans-unit id="content.search" resname="content.search">
+        <source>content.search</source>
+        <target>Search a page…</target>
+        <note>key: content.search</note>
+      </trans-unit>
+      <trans-unit id="content.search.clear" resname="content.search.clear">
+        <source>content.search.clear</source>
+        <target>Clear the search</target>
+        <note>key: content.search.clear</note>
+      </trans-unit>
+      <trans-unit id="content.search.none" resname="content.search.none">
+        <source>content.search.none</source>
+        <target>No page of this site has this in its name.</target>
+        <note>key: content.search.none</note>
+      </trans-unit>
+      <trans-unit id="content.search.failed" resname="content.search.failed">
+        <source>content.search.failed</source>
+        <target>The search failed.</target>
+        <note>key: content.search.failed</note>
+      </trans-unit>
+      <trans-unit id="content.search.add" resname="content.search.add">
+        <source>content.search.add</source>
+        <target>Add “%name%” to the menu</target>
+        <note>key: content.search.add</note>
+      </trans-unit>
+      <trans-unit id="editor.export" resname="editor.export">
+        <source>editor.export</source>
+        <target>Export</target>
+        <note>key: editor.export</note>
+      </trans-unit>
+      <trans-unit id="editor.export.title" resname="editor.export.title">
+        <source>editor.export.title</source>
+        <target>Download the menu as a file that the console imports (masilia:menus:import)</target>
+        <note>key: editor.export.title</note>
+      </trans-unit>
+      <trans-unit id="editor.broken.title" resname="editor.broken.title">
+        <source>editor.broken.title</source>
+        <target>%count% item(s) point to a page that is gone or hidden.</target>
+        <note>key: editor.broken.title</note>
+      </trans-unit>
+      <trans-unit id="editor.broken.text" resname="editor.broken.text">
+        <source>editor.broken.text</source>
+        <target>Visitors do not see them. Show the first one to change or remove it.</target>
+        <note>key: editor.broken.text</note>
+      </trans-unit>
+      <trans-unit id="editor.broken.show" resname="editor.broken.show">
+        <source>editor.broken.show</source>
+        <target>Show the first</target>
+        <note>key: editor.broken.show</note>
       </trans-unit>
     </body>
   </file>

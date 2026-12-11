@@ -44,7 +44,7 @@ function mount(): void {
 
         client.createRoot(container).render(
             <StrictMode>
-                <MenuPlacementField options={readOptions(json(container.dataset.options))} onChange={(value) => write(input, value)} />
+                <MenuPlacementField options={readOptions(json(container.dataset.options))} menuUrl={container.dataset.menuUrl ?? '/api/masilia/menus/0/placement'} onChange={(value) => write(input, value)} />
             </StrictMode>,
         );
     });

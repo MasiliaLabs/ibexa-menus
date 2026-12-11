@@ -172,11 +172,22 @@ final class TreePlannerTest extends TestCase
         self::assertSame(['items.0.name', 'items.1.name'], $paths, 'A content item without a name takes the name of its content.');
     }
 
-    public function testANameLongerThanTheColumnIsRefused(): void
+    public function testEachLanguageOfAnItemMayHave255CharactersOfNameAndNotOneMore(): void
     {
-        // {"eng-GB":"…"} adds 13 characters to the text, and the column holds 255 characters (not bytes: "é" is one).
-        self::assertCount(1, $this->planner()->plan([], [$this->link(str_repeat('é', 242))])->items);
-        self::assertSame(['items.0.name'], $this->problems(fn () => $this->planner()->plan([], [$this->link(str_repeat('é', 243))])));
+        // Characters, not bytes: "é" is one. The limit is per language: the column is a TEXT that holds them all.
+        self::assertCount(1, $this->planner()->plan([], [$this->link(str_repeat('é', 255))])->items);
+        self::assertSame(['items.0.name'], $this->problems(fn () => $this->planner()->plan([], [$this->link(str_repeat('é', 256))])));
+
+        $two = new ItemDraft(ItemKind::Link, LocalizedText::of(['eng-GB' => str_repeat('a', 255), 'fre-FR' => str_repeat('b', 255)]), LocalizedText::of(['eng-GB' => '/']));
+        self::assertCount(1, (new TreePlanner(['eng-GB', 'fre-FR']))->plan([], [$two])->items, 'two long languages together are no longer too much');
+    }
+
+    public function testEachLanguageOfAnAddressMayHave2048Characters(): void
+    {
+        $link = static fn (int $length): ItemDraft => new ItemDraft(ItemKind::Link, LocalizedText::of(['eng-GB' => 'L']), LocalizedText::of(['eng-GB' => '/'.str_repeat('a', $length - 1)]));
+
+        self::assertCount(1, $this->planner()->plan([], [$link(2048)])->items);
+        self::assertSame(['items.0.url'], $this->problems(fn () => $this->planner()->plan([], [$link(2049)])));
     }
 
     public function testAContentItemNeedsItsContentAndOnlyItDoes(): void
@@ -246,6 +257,7 @@ final class TreePlannerTest extends TestCase
             'menu name' => TreeVersion::of(new Menu(1, 'r', 'Other', 'main', 62), $items),
             'menu type' => TreeVersion::of(new Menu(1, 'r', 'Main', 'menu_footer', 62), $items),
             'menu root' => TreeVersion::of(new Menu(1, 'r', 'Main', 'main', 63), $items),
+            'menu scope' => TreeVersion::of(new Menu(1, 'r', 'Main', 'main', 62, 0, 'site_group'), $items),
             'an item name' => TreeVersion::of($menu, [$this->item(1, name: 'X', children: [$this->item(2)]), $items[1]]),
             'a child' => TreeVersion::of($menu, [$this->item(1), $items[1]]),
             'the order' => TreeVersion::of($menu, [$items[1], $items[0]]),

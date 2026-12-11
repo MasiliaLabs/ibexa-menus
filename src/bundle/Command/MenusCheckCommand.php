@@ -13,7 +13,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
 /** @internal */
-#[AsCommand(name: 'masilia:menus:check', description: 'Check the stored items of the menus (content ids, missing contents, old names); --fix repairs the content ids.')]
+#[AsCommand(name: 'masilia:menus:check', description: 'Check the stored menus and items (sites of the menus, content ids, missing contents, old names); --fix repairs what can be.')]
 final class MenusCheckCommand extends Command
 {
     public function __construct(private readonly MenuChecker $checker)
@@ -23,7 +23,7 @@ final class MenusCheckCommand extends Command
 
     protected function configure(): void
     {
-        $this->addOption('fix', null, InputOption::VALUE_NONE, 'Write content_id of the rows where it is empty or wrong (the address of the item says which)');
+        $this->addOption('fix', null, InputOption::VALUE_NONE, 'Write content_id of the rows where it is empty or wrong (the address of the item says which), give the menus of before the scopes their site, and the roots that follow from the scopes');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -44,7 +44,7 @@ final class MenusCheckCommand extends Command
 
             return Command::FAILURE;
         }
-        $io->success($result['fixed'] > 0 ? sprintf('%d item(s) repaired.', $result['fixed']) : 'The items of the menus are consistent.');
+        $io->success($result['fixed'] > 0 ? sprintf('%d item(s) repaired.', $result['fixed']) : 'The menus and their items are consistent.');
 
         return Command::SUCCESS;
     }

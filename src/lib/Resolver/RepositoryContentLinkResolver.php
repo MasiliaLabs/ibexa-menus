@@ -6,6 +6,9 @@ namespace Masilia\IbexaMenus\Resolver;
 
 use Ibexa\Contracts\Core\Repository\ContentService;
 use Ibexa\Contracts\Core\Repository\LocationService;
+use Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo;
+use Ibexa\Contracts\Core\Repository\Values\Content\Location;
+use Ibexa\Contracts\Core\Repository\Values\Content\VersionInfo;
 use Ibexa\Core\MVC\Symfony\Routing\UrlAliasRouter;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
@@ -55,17 +58,23 @@ final readonly class RepositoryContentLinkResolver implements ContentLinkResolve
             $locations[$location->getId()] = $location;
         }
 
-        $links = [];
+        $visible = [];
         foreach ($mainLocations as $id => $locationId) {
             $location = $locations[$locationId] ?? null;
             if ($location === null || $location->isInvisible()) {
                 $this->logger->debug('A menu item leaves out content {id}: its location is hidden or the user may not read it.', ['id' => $id]);
                 continue;
             }
+            $visible[$id] = $location;
+        }
+        $versions = $this->versionInfos($visible);
 
+        $links = [];
+        foreach ($visible as $id => $location) {
             try {
                 $info = $location->getContentInfo();
-                $names = $this->contents->loadVersionInfo($info);
+                // What the batch could not give is read on its own: a failure there leaves out this item only.
+                $names = $versions[$id] ?? $this->contents->loadVersionInfo($info);
                 $name = null;
                 foreach ($languages as $language) {
                     $name = $names->getName($language);
@@ -93,5 +102,27 @@ final readonly class RepositoryContentLinkResolver implements ContentLinkResolve
         }
 
         return $links;
+    }
+
+    /**
+     * The version infos of the contents in one call, by content id. When the call fails nothing is returned and each item reads its own.
+     *
+     * @param array<int, Location> $locations by content id
+     *
+     * @return array<int, VersionInfo>
+     */
+    private function versionInfos(array $locations): array
+    {
+        if ($locations === []) {
+            return [];
+        }
+
+        try {
+            return $this->contents->loadVersionInfoListByContentInfo(array_map(static fn (Location $location): ContentInfo => $location->getContentInfo(), array_values($locations)));
+        } catch (Throwable $e) {
+            $this->logger->warning('The names of the pages of a menu are read one by one: {message}', ['message' => $e->getMessage(), 'exception' => $e]);
+
+            return [];
+        }
     }
 }

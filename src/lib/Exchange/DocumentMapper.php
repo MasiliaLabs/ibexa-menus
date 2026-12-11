@@ -41,14 +41,26 @@ final readonly class DocumentMapper
     public function header(MenuDocument $document, ?Menu $existing = null): MenuDraft
     {
         $problems = [];
+        $scope = $existing?->scope;
         $root = $existing?->rootLocationId;
-        if ($document->get('root_location_remote_id') !== null) {
+        if ($document->has('scope')) {
+            // What the menu is for: its root follows from it.
+            $scope = $document->get('scope');
+            $root = null;
+            if ($scope !== null && !\is_string($scope)) {
+                $problems[] = new Problem('menu.scope', 'The scope is a text (a site or a siteaccess), or null for every site.');
+                $scope = null;
+            }
+        } elseif ($document->get('root_location_remote_id') !== null) {
+            // A root alone: a menu of before the scopes.
+            $scope = null;
             $remoteId = $document->get('root_location_remote_id');
             $root = \is_string($remoteId) ? $this->references->locationId($remoteId) : null;
             if ($root === null) {
                 $problems[] = new Problem('menu.root_location_remote_id', \is_string($remoteId) ? sprintf('No location has the remote id "%s".', $remoteId) : 'The remote id of the root is a text.');
             }
         } elseif ($document->has('root_location_id')) {
+            $scope = null;
             $root = $document->get('root_location_id');
         }
 
@@ -56,12 +68,17 @@ final readonly class DocumentMapper
             throw new InvalidMenu($problems);
         }
 
-        return $this->mapper->header([
+        $header = [
             'name' => $document->has('name') ? $document->get('name') : $existing?->name,
             'type' => $document->has('type') ? $document->get('type') : $existing?->type,
             'rootLocationId' => $root,
             'remoteId' => $existing->remoteId ?? $document->get('remote_id'),
-        ]);
+        ];
+        if ($scope !== null || $document->has('scope')) {
+            $header['scope'] = $scope;
+        }
+
+        return $this->mapper->header($header);
     }
 
     /**

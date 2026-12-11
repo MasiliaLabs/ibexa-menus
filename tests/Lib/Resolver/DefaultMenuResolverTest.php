@@ -15,6 +15,7 @@ use Masilia\IbexaMenus\Resolver\ContentLink;
 use Masilia\IbexaMenus\Resolver\ContentLinkResolver;
 use Masilia\IbexaMenus\Resolver\DefaultMenuResolver;
 use Masilia\IbexaMenus\Resolver\ResolverContext;
+use Masilia\IbexaMenus\Tests\Support\Installation;
 use PHPUnit\Framework\TestCase;
 
 final class DefaultMenuResolverTest extends TestCase
@@ -92,6 +93,11 @@ final class DefaultMenuResolverTest extends TestCase
                 return 'site_fr';
             }
 
+            public function rootLocationId(): ?int
+            {
+                return 62;
+            }
+
             public function userId(): ?int
             {
                 return null;
@@ -103,7 +109,7 @@ final class DefaultMenuResolverTest extends TestCase
             }
         };
 
-        return new DefaultMenuResolver($menus, $links, $context);
+        return new DefaultMenuResolver($menus, $links, $context, Installation::scopes());
     }
 
     /** @param list<ResolvedItem> $items @return list<string> */

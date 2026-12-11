@@ -18,6 +18,10 @@ export interface MenuDto {
     items: NodeDto[];
     /** The items of the page this one is created under: where a child page is expected to go */
     defaultParents: number[];
+    /** Whether the user may place pages in this menu: otherwise it is shown as it is and cannot be changed */
+    editable: boolean;
+    /** False for a menu that came without its items: they are fetched when the editor ticks it */
+    loaded: boolean;
 }
 
 /** Where the content is in a menu. `id` is null for an item that does not exist yet; `moved` says that an existing item was moved on purpose. */
@@ -36,6 +40,8 @@ export interface Options {
     menus: MenuDto[];
     /** The name of the page being edited: what its node shows in the menu tree */
     label: string;
+    /** The contents the page is (or will be) under: the server finds where a child page is expected with them */
+    parentContentIds: number[];
     /** Where the content is in the menus now (the menus are the truth: the editor of the menus changes them without a new version) */
     current: Placement[];
 }
@@ -69,26 +75,44 @@ function nodes(value: unknown): NodeDto[] {
     });
 }
 
+/** One menu as the server describes it (in the options of the page or in the answer of the route of a menu); null when it is not one. */
+export function readMenu(entry: unknown): MenuDto | null {
+    if (!isRecord(entry)) {
+        return null;
+    }
+    const id = int(entry.id);
+    if (id === null) {
+        return null;
+    }
+
+    return {
+        id,
+        name: typeof entry.name === 'string' ? entry.name : `#${id}`,
+        items: nodes(entry.items),
+        defaultParents: (Array.isArray(entry.defaultParents) ? (entry.defaultParents as unknown[]) : []).flatMap((parent) => int(parent) ?? []),
+        editable: entry.editable !== false,
+        loaded: entry.loaded !== false,
+    };
+}
+
+/** The address that gives the items of a menu: `menuUrl` is the one of the menu 0, as the page writes it. */
+export function menuHref(menuUrl: string, menuId: number, language: string, parentContentIds: readonly number[]): string {
+    const base = menuUrl.replace(/\/0(\/placement)$/, `/${menuId}$1`);
+    const query = new URLSearchParams({ language });
+    if (parentContentIds.length > 0) {
+        query.set('parents', parentContentIds.join(','));
+    }
+
+    return `${base}?${query.toString()}`;
+}
+
 /** The options of the widget, from what the page hands over: anything that is not what it expects is left out. */
 export function readOptions(raw: unknown): Options {
     const source = isRecord(raw) ? raw : {};
     const menus = (Array.isArray(source.menus) ? (source.menus as unknown[]) : []).flatMap((entry: unknown): MenuDto[] => {
-        if (!isRecord(entry)) {
-            return [];
-        }
-        const id = int(entry.id);
-        if (id === null) {
-            return [];
-        }
+        const menu = readMenu(entry);
 
-        return [
-            {
-                id,
-                name: typeof entry.name === 'string' ? entry.name : `#${id}`,
-                items: nodes(entry.items),
-                defaultParents: (Array.isArray(entry.defaultParents) ? (entry.defaultParents as unknown[]) : []).flatMap((parent) => int(parent) ?? []),
-            },
-        ];
+        return menu === null ? [] : [menu];
     });
     const current = (Array.isArray(source.current) ? (source.current as unknown[]) : []).flatMap((entry: unknown): Placement[] => {
         if (!isRecord(entry)) {
@@ -107,6 +131,7 @@ export function readOptions(raw: unknown): Options {
         language: typeof source.language === 'string' ? source.language : '',
         menus,
         label: typeof source.label === 'string' ? source.label : '',
+        parentContentIds: (Array.isArray(source.parentContentIds) ? (source.parentContentIds as unknown[]) : []).flatMap((id) => int(id) ?? []),
         current,
     };
 }

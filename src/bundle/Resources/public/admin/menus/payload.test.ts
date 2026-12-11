@@ -44,8 +44,8 @@ test('a container sends no address, even one left from when it was a link', () =
 });
 
 test('the header of the menu goes with the tree when the editor changed it', () => {
-    const header = { name: 'Main', type: 'main', rootLocationId: 62 };
-    assert.deepEqual(toPayload([], 'v', header).menu, header);
+    const header = { name: 'Main', type: 'main', scope: 'site_group', rootLocationId: null };
+    assert.deepEqual(toPayload([], 'v', header).menu, { name: 'Main', type: 'main', scope: 'site_group' });
 });
 
 test('the signature changes with a move, a text, a new item, and not with the order of the keys', () => {
@@ -67,7 +67,7 @@ test('the addresses of the server are the addresses of the editor', () => {
     for (const url of ['', ' ', '/', '/a/b?c=1', '#top', 'https://example.org', 'HTTP://x', 'mailto:a@b.c', 'tel:+3312']) {
         assert.equal(isAllowedUrl(url), true, url);
     }
-    for (const url of ['javascript:alert(1)', 'data:text/html,x', 'java\tscript:alert(1)', 'ftp://x', 'example.org', '//evil.test x', 'a b', 'vbscript:x']) {
+    for (const url of ['javascript:alert(1)', 'data:text/html,x', 'java\tscript:alert(1)', 'ftp://x', 'example.org', '//evil.test x', '//evil.test', '/\\evil.test', '//', 'a b', 'vbscript:x']) {
         assert.equal(isAllowedUrl(url), false, url);
     }
 });

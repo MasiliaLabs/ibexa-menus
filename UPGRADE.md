@@ -2,6 +2,24 @@
 
 What to change in your project when you move to a version that breaks something. The full list of changes is in the [CHANGELOG](CHANGELOG.md).
 
+## From 0.1 to 0.2
+
+```bash
+composer update masilia/ibexa-menus
+php bin/console doctrine:migrations:migrate
+php bin/console masilia:menus:check --fix      # gives each menu its site (the siteaccess group that has its root)
+php bin/console cache:clear && php bin/console cache:pool:clear cache.redis
+yarn ibexa-generate-tsconfig && php bin/console bazinga:js-translation:dump public/assets --merge-domains && php bin/console ibexa:encore:compile
+```
+
+- **Migrations** (idempotent): the column `scope` and the unique key (`type`, `scope`) (the key (`type`, `root_location_id`) goes), `menu_manager_menu_item.name` becomes `TEXT`, and the table `menu_manager_menu_revision`. Until `check --fix` runs, the menus work by root as before; one whose root matches no site, or several, is reported and stays that way.
+- **Policies**: the new `masilia_menu/place` is allowed wherever `manage` is (it is implied in code: no role changes). Roles can now be limited by **SiteAccess** on the three policies; an unlimited role behaves as before. A role limited this way sees fewer menus.
+- **Documents and migrations**: a menu has a `scope` (a siteaccess group, a siteaccess, or none for every site) in the export files and in the Kaliop step (`scope:`, `match: {type, scope}`); a file with only a `root` still imports, as a menu without a site.
+- **Templates**: `masilia_menu(type)` now follows the scopes: a menu for one siteaccess replaces the menu of its site there. `masilia_menu(type, root, current)` has a third argument, and items have `isCurrent` and the extra `inTrail` (themes that mark the active page by address can use them).
+- **Code**: `MenuResolver::resolveCurrent(type)`, `MenuService::findMenuForScope()`; `Menu::$scope` and `MenuDraft::$scope` are new last arguments. A class that implements `MenuService`, `MenuResolver` or `ContentTree` gets new methods (and `ResolverContext`, which is internal, gained `rootLocationId()`).
+- Addresses starting with `//` or `/\` are refused (check lists the stored ones).
+- **Admin**: the root picker of a menu is replaced by a **Site** dropdown; rebuild the admin as above. `masilia_ibexa_menus.system.*.history_size` (default 20) and `content_tree.hidden_content_types` are new settings.
+
 ## From `novactive/ezmenumanagerbundle` 4.x to 0.1 (`masilia/ibexa-menus`)
 
 `masilia/ibexa-menus` replaces the Novactive bundle (it declares a `conflict` with it). **Your data stays**: the tables `menu_manager_menu` and `menu_manager_menu_item` keep their names, the items keep their type, and the field type `menuitem` keeps its identifier and its stored format, so a content type with a `menuitem` field needs no change and the menus of your sites are the same after the move.

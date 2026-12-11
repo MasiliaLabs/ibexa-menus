@@ -22,6 +22,11 @@
         <target>Menus / Gérer</target>
         <note>key: role.policy.masilia_menu.manage</note>
       </trans-unit>
+      <trans-unit id="role.policy.masilia_menu.place" resname="role.policy.masilia_menu.place">
+        <source>Menus / Place a page</source>
+        <target>Menus / Placer une page</target>
+        <note>key: role.policy.masilia_menu.place</note>
+      </trans-unit>
     </body>
   </file>
 </xliff>

@@ -7,8 +7,15 @@ namespace Masilia\IbexaMenus\Api;
 use Ibexa\Contracts\Core\Repository\ContentService;
 use Ibexa\Contracts\Core\Repository\ContentTypeService;
 use Ibexa\Contracts\Core\Repository\LocationService;
+use Ibexa\Contracts\Core\Repository\SearchService;
 use Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo;
 use Ibexa\Contracts\Core\Repository\Values\Content\Location;
+use Ibexa\Contracts\Core\Repository\Values\Content\LocationQuery;
+use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion\ContentName;
+use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion\ContentTypeIdentifier;
+use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion\LogicalAnd;
+use Ibexa\Contracts\Core\Repository\Values\Content\Query\Criterion\Subtree;
+use Ibexa\Contracts\Core\Repository\Values\Content\Query\SortClause\ContentName as SortContentName;
 use Ibexa\Contracts\Core\Repository\Values\ContentType\ContentType;
 use Ibexa\Contracts\Core\SiteAccess\ConfigResolverInterface;
 use Masilia\IbexaMenus\FieldType\MenuItem\Type;
@@ -27,6 +34,7 @@ final readonly class RepositoryContentTree implements ContentTree
         private LocationService $locations,
         private ContentTypeService $types,
         private ConfigResolverInterface $config,
+        private SearchService $search,
     ) {
     }
 
@@ -42,11 +50,12 @@ final readonly class RepositoryContentTree implements ContentTree
         $children = array_values($list->locations);
 
         $types = $this->typesOf([$location, ...$children]);
+        $hidden = $this->hiddenTypes();
         $nodes = [];
         foreach ($children as $child) {
             $type = $types[$child->getContentInfo()->contentTypeId] ?? null;
-            // A page that cannot go in a menu is of no use here; a container is kept, one may walk down it.
-            if ($type === null || (!$type->isContainer() && !$this->eligible($type))) {
+            // A page that cannot go in a menu is of no use here; a container is kept, one may walk down it. A type the site leaves out is not shown.
+            if ($type === null || \in_array($type->getIdentifier(), $hidden, true) || (!$type->isContainer() && !$this->eligible($type))) {
                 continue;
             }
             $nodes[] = $this->node($child, $type);
@@ -61,6 +70,77 @@ final readonly class RepositoryContentTree implements ContentTree
             max(0, $offset),
             \count($children),
         );
+    }
+
+    public function search(int $locationId, string $text, int $limit): array
+    {
+        // The wildcards of the search are the engine's: what the person types is only text.
+        $text = trim(str_replace(['*', '?'], ' ', $text));
+        if ($text === '') {
+            return [];
+        }
+
+        $root = $this->locations->loadLocation($locationId);
+        $eligible = $this->eligibleTypes();
+        if ($eligible === []) {
+            return [];
+        }
+
+        $query = new LocationQuery();
+        $query->filter = new LogicalAnd([
+            new Subtree($root->getPathString()),
+            new ContentTypeIdentifier(array_values(array_map(static fn (ContentType $type): string => $type->getIdentifier(), $eligible))),
+        ]);
+        $query->query = new ContentName('*'.$text.'*');
+        $query->sortClauses = [new SortContentName()];
+        $query->limit = max(1, $limit);
+
+        $ids = [];
+        foreach ($this->search->findLocations($query)->searchHits as $hit) {
+            if ($hit->valueObject->getId() !== $root->getId()) {
+                $ids[] = $hit->valueObject->getId();
+            }
+        }
+
+        // What the index says of a location (hidden, for one) is what it was when the page was indexed, and the index lags: the places are read again.
+        $places = [];
+        foreach ($ids === [] ? [] : $this->locations->loadLocationList($ids) as $place) {
+            $places[$place->getId()] = $place;
+        }
+        $nodes = [];
+        foreach ($ids as $id) {
+            $location = $places[$id] ?? null;
+            $type = $location === null ? null : ($eligible[$location->getContentInfo()->contentTypeId] ?? null);
+            if ($location !== null && $type !== null) {
+                $nodes[] = $this->node($location, $type);
+            }
+        }
+
+        return $nodes;
+    }
+
+    /** @return list<string> the identifiers of the content types that the site leaves out of the tree */
+    private function hiddenTypes(): array
+    {
+        $setting = $this->config->getParameter('content_tree', 'masilia_ibexa_menus');
+        $hidden = \is_array($setting) ? ($setting['hidden_content_types'] ?? []) : [];
+
+        return \is_array($hidden) ? array_values(array_filter($hidden, \is_string(...))) : [];
+    }
+
+    /** @return array<int, ContentType> the content types that can go in a menu, by id */
+    private function eligibleTypes(): array
+    {
+        $types = [];
+        foreach ($this->types->loadContentTypeGroups() as $group) {
+            foreach ($this->types->loadContentTypes($group) as $type) {
+                if ($this->eligible($type)) {
+                    $types[$type->id] = $type;
+                }
+            }
+        }
+
+        return $types;
     }
 
     /**

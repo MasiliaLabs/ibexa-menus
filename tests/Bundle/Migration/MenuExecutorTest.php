@@ -132,6 +132,19 @@ final class MenuExecutorTest extends TestCase
         self::assertSame('Main', $this->references->getReferenceValue('reference:found3'));
     }
 
+    public function testAMenuForAScopeIsCreatedFoundAndAReferenceGivesItsScope(): void
+    {
+        $created = $this->step('create', ['name' => 'Arabic', 'menu_type' => 'main', 'scope' => 'site_ar', 'references' => [['identifier' => 'scope', 'attribute' => 'scope']]]);
+        $this->fixture->menu('Every site', 'main', null);
+
+        self::assertSame('site_ar', $created->scope);
+        self::assertSame('site_ar', $this->references->getReferenceValue('reference:scope'));
+        self::assertSame($created->id, $this->step('load', ['match' => ['type' => 'main', 'scope' => 'site_ar']])->id);
+        self::assertSame('Every site', $this->step('load', ['match' => ['type' => 'main', 'scope' => null]])->name, 'null is every site');
+        $this->step('update', ['match' => ['type' => 'main', 'scope' => 'site_ar'], 'scope' => 'site_fr']);
+        self::assertSame('site_fr', $this->fixture->service->loadMenu($created->id)->scope);
+    }
+
     public function testAMenuThatIsNotFoundOrAMatchThatSaysNothingIsAnError(): void
     {
         $this->fixture->menu('Main', 'main', 62);

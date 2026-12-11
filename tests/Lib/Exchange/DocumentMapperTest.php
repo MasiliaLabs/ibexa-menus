@@ -122,6 +122,27 @@ final class DocumentMapperTest extends TestCase
         self::assertNull($this->mapper->header($this->document(['name' => 'M']))->rootLocationId, 'every site');
     }
 
+    public function testTheHeaderOfAMenuWithAScope(): void
+    {
+        $site = $this->mapper->header($this->document(['name' => 'M', 'scope' => 'site_group', 'root_location_id' => 313]));
+        $every = $this->mapper->header($this->document(['name' => 'M', 'scope' => null]));
+
+        self::assertSame(['site_group', null], [$site->scope, $site->rootLocationId], 'the root follows from the scope: the one of the document is ignored');
+        self::assertSame([null, null], [$every->scope, $every->rootLocationId]);
+        self::assertSame('menu.scope', $this->problems(fn () => $this->mapper->header($this->document(['name' => 'M', 'scope' => 12])))[0][0]);
+    }
+
+    public function testAnUpdateKeepsTheScopeUnlessTheDocumentSaysAScopeOrARoot(): void
+    {
+        $existing = new Menu(7, 'the-remote-id', 'Main', 'main', 62, 3, 'site_group');
+
+        self::assertSame('site_group', $this->mapper->header($this->document(['name' => 'Other']), $existing)->scope);
+        self::assertSame('site_ar', $this->mapper->header($this->document(['scope' => 'site_ar']), $existing)->scope);
+        self::assertNull($this->mapper->header($this->document(['scope' => null]), $existing)->scope);
+        $legacy = $this->mapper->header($this->document(['root_location_id' => 313]), $existing);
+        self::assertSame([null, 313], [$legacy->scope, $legacy->rootLocationId], 'a root alone is a menu of before the scopes');
+    }
+
     public function testAMenuNeedsAName(): void
     {
         self::assertSame('menu.name', $this->problems(fn () => $this->mapper->header($this->document(['type' => 'main'])))[0][0]);

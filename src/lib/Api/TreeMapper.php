@@ -30,7 +30,7 @@ final class TreeMapper
         return (string) array_search($kind, self::KINDS, true);
     }
 
-    /** @return array{id: int, remoteId: string, name: string, type: ?string, rootLocationId: ?int, root: ?array{id: int, name: string, path: list<string>}, itemCount: int} */
+    /** @return array{id: int, remoteId: string, name: string, type: ?string, scope: ?string, rootLocationId: ?int, root: ?array{id: int, name: string, path: list<string>}, itemCount: int} */
     public function menu(Menu $menu, ?LocationSummary $root = null): array
     {
         return [
@@ -38,6 +38,7 @@ final class TreeMapper
             'remoteId' => $menu->remoteId,
             'name' => $menu->name,
             'type' => $menu->type,
+            'scope' => $menu->scope,
             'rootLocationId' => $menu->rootLocationId,
             'root' => $root === null ? null : ['id' => $root->id, 'name' => $root->name, 'path' => $root->path],
             'itemCount' => $menu->itemCount,
@@ -119,13 +120,22 @@ final class TreeMapper
             $problems[] = new Problem('menu.name', 'The name is a text.');
         }
         $type = $this->optionalString($data, 'type', 'menu.type', $problems);
-        $root = $this->optionalInt($data, 'rootLocationId', 'menu.rootLocationId', $problems);
+        // A menu says what it is for with `scope` (null: every site); the root then follows from the scope. Without the key it is a menu of
+        // before the scopes, and the root is read as it was.
+        $scope = null;
+        $root = null;
+        if (\array_key_exists('scope', $data)) {
+            $scope = $this->optionalString($data, 'scope', 'menu.scope', $problems);
+            $scope = $scope === '' ? null : $scope;
+        } else {
+            $root = $this->optionalInt($data, 'rootLocationId', 'menu.rootLocationId', $problems);
+        }
         $remoteId = $this->optionalString($data, 'remoteId', 'menu.remoteId', $problems);
         if ($problems !== []) {
             throw new InvalidMenu($problems);
         }
 
-        return new MenuDraft(trim((string) $name), $type === '' ? null : $type, $root, $remoteId === '' ? null : $remoteId);
+        return new MenuDraft(trim((string) $name), $type === '' ? null : $type, $root, $remoteId === '' ? null : $remoteId, $scope);
     }
 
     /**

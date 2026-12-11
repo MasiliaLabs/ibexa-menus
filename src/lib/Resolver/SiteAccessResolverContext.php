@@ -42,6 +42,13 @@ final readonly class SiteAccessResolverContext implements ResolverContext
         return max(0, (int) $this->config->getParameter('cache_ttl', 'masilia_ibexa_menus'));
     }
 
+    public function rootLocationId(): ?int
+    {
+        $root = $this->config->getParameter('content.tree_root.location_id');
+
+        return is_numeric($root) ? (int) $root : null;
+    }
+
     public function siteAccess(): ?string
     {
         return $this->siteAccesses->getCurrent()?->name;

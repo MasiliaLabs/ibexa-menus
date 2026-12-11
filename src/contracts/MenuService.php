@@ -29,11 +29,17 @@ interface MenuService
     /** @throws MenuNotFound */
     public function loadMenuByRemoteId(string $remoteId): Menu;
 
-    /** The menu of this type for this site, if there is one. */
+    /**
+     * The menu of this type for the site that has this root, if there is one: the menu of a site (a siteaccess group) whose siteaccesses have
+     * this root, else a menu that has no scope and was made for this root.
+     */
     public function findMenu(string $type, int $rootLocationId): ?Menu;
 
+    /** The menu of this type for exactly this scope (a site, a siteaccess, or null for every site that has no root of its own), if there is one. */
+    public function findMenuForScope(string $type, ?string $scope): ?Menu;
+
     /**
-     * @throws DuplicateMenu when the site already has a menu of this type
+     * @throws DuplicateMenu when the scope (or the site, for a menu that only has a root) already has a menu of this type
      * @throws InvalidMenu
      */
     public function createMenu(MenuDraft $draft): Menu;
@@ -45,7 +51,7 @@ interface MenuService
     public function loadTree(int $menuId): MenuTree;
 
     /**
-     * Makes the tree of the menu what $items say, and, when $header is given, its name, type and root too, all or nothing.
+     * Makes the tree of the menu what $items say, and, when $header is given, its name, type and scope (or root) too, all or nothing.
      *
      * @param list<ItemDraft> $items       the whole first level: an item that is not in it is deleted with its children
      * @param string          $baseVersion the version of the tree the caller read

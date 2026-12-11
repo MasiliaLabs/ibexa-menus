@@ -1,5 +1,7 @@
-# The menus of the site. "view" lists and reads them (the admin pages and the read API); "manage" creates, edits and deletes them,
-# and puts a content in a menu from its edit form.
+# The menus of the sites. "view" lists and reads them (the admin pages and the read API); "manage" creates, edits and deletes them;
+# "place" puts a content in a menu from its edit form (whoever may manage a menu may place in it).
+# Each can be limited to some siteaccesses with Ibexa's SiteAccess limitation: the menus of the sites (siteaccesses) that it names.
 masilia_menu:
-    view: ~
-    manage: ~
+    view: [SiteAccess]
+    manage: [SiteAccess]
+    place: [SiteAccess]

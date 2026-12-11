@@ -4,14 +4,18 @@ declare(strict_types=1);
 
 namespace Masilia\IbexaMenus\Tests\Lib\FieldType\Form;
 
+use Ibexa\Contracts\Core\Repository\PermissionResolver;
+use Masilia\Contracts\IbexaMenus\Value\Menu;
 use Masilia\IbexaMenus\Api\ContentSummary;
 use Masilia\IbexaMenus\FieldType\MenuItem\Form\EditContext;
 use Masilia\IbexaMenus\FieldType\MenuItem\Form\ParentLocation;
 use Masilia\IbexaMenus\FieldType\MenuItem\Form\PlacementOptions;
 use Masilia\IbexaMenus\Placement\ItemLabels;
+use Masilia\IbexaMenus\Security\MenuAccess;
 use Masilia\IbexaMenus\Tests\Support\FakeContentSummaries;
 use Masilia\IbexaMenus\Tests\Support\FixedAffectedMenus;
 use Masilia\IbexaMenus\Tests\Support\MenusFixture;
+use Masilia\IbexaMenus\Tests\Support\Permissions;
 use PHPUnit\Framework\TestCase;
 
 final class PlacementOptionsTest extends TestCase
@@ -33,11 +37,11 @@ final class PlacementOptionsTest extends TestCase
     }
 
     /** @param list<int> $already the menus the content is in */
-    private function options(array $already = []): PlacementOptions
+    private function options(array $already = [], ?MenuAccess $access = null): PlacementOptions
     {
         $summaries = new FakeContentSummaries([184 => new ContentSummary(184, 'About us', 1840, true, false), 12 => new ContentSummary(12, 'Our team', 120, true, false)]);
 
-        return new PlacementOptions($this->fixture->service, new FixedAffectedMenus($already), new ItemLabels($summaries));
+        return new PlacementOptions($this->fixture->service, new FixedAffectedMenus($already), new ItemLabels($summaries), $access ?? Permissions::all($this->createStub(PermissionResolver::class)));
     }
 
     /** Under the page 184 (the item "About us" of the menus), in the site of the root 62. */
@@ -51,6 +55,30 @@ final class PlacementOptionsTest extends TestCase
         $built = $this->options()->build($this->context());
 
         self::assertSame(['All sites', 'Site main'], array_column($built['menus'], 'name'));
+    }
+
+    public function testOnlyTheMenusTheUserMayPlaceInAreOffered(): void
+    {
+        // The fixture menus are legacy menus (a root, no scope): "Site main" is the root 62 = site_group, "All sites" has no root.
+        $none = Permissions::access($this->createStub(PermissionResolver::class), ['view' => true, 'place' => ['mattcch']]);
+
+        self::assertSame([], array_column($this->options([], $none)->build($this->context())['menus'], 'name'), 'neither the site (not their siteaccess) nor every site (needs all of them)');
+        $arabic = Permissions::access($this->createStub(PermissionResolver::class), ['place' => ['site_ar']]);
+        self::assertSame(['Site main'], array_column($this->options([], $arabic)->build($this->context())['menus'], 'name'), 'one siteaccess of the site is enough for the menu of the site, not for the menu of every site');
+        $site = Permissions::access($this->createStub(PermissionResolver::class), ['place' => true]);
+        self::assertSame(['All sites', 'Site main'], array_column($this->options([], $site)->build($this->context())['menus'], 'name'));
+    }
+
+    public function testAMenuThePageIsInButTheUserMayOnlyViewIsShownReadOnly(): void
+    {
+        $viewer = Permissions::access($this->createStub(PermissionResolver::class), ['view' => true]);
+        $built = $this->options([$this->menus['site']['menu']], $viewer)->build($this->context(12));
+
+        self::assertSame(['Site main'], array_column($built['menus'], 'name'));
+        self::assertSame([false], array_column($built['menus'], 'editable'));
+
+        $built = $this->options([], Permissions::all($this->createStub(PermissionResolver::class)))->build($this->context());
+        self::assertSame([true, true], array_column($built['menus'], 'editable'));
     }
 
     public function testTheNameOfThePageComesWithTheOptionsForItsNodeInTheMenuTree(): void
@@ -68,11 +96,28 @@ final class PlacementOptionsTest extends TestCase
         self::assertSame(['All sites', 'Other site main', 'Site main'], array_column($built['menus'], 'name'));
     }
 
-    public function testTheItemsAreNestedWithALabelAndAKind(): void
+    private function menuOf(string $key): Menu
     {
-        $built = $this->options()->build($this->context());
+        return $this->fixture->service->loadMenu($this->menus[$key]['menu']);
+    }
 
-        $items = $built['menus'][1]['items'];
+    public function testMenusComeWithoutTheirItemsUnlessThePageIsInThemSoTheFormStaysSmall(): void
+    {
+        $built = $this->options([$this->menus['site']['menu']])->build($this->context(12));
+
+        $byName = array_column($built['menus'], null, 'name');
+        self::assertSame([false, true], [$byName['All sites']['loaded'], $byName['Site main']['loaded']]);
+        self::assertSame([], $byName['All sites']['items'], 'the items of a menu the page is not in are fetched when the menu is ticked');
+        self::assertNotSame([], $byName['Site main']['items'], 'the menu the page is in is shown at once');
+        self::assertSame([184], $built['parentContentIds'], 'the widget hands the parents to the route of a menu');
+    }
+
+    public function testTheItemsOfAMenuAreNestedWithALabelAndAKind(): void
+    {
+        $menu = $this->options()->forMenu($this->menuOf('site'), 'eng-GB', []);
+
+        self::assertTrue($menu['loaded']);
+        $items = $menu['items'];
         self::assertSame(['Home', 'About us', 'Tools'], array_column($items, 'label'));
         self::assertSame(['link', 'content', 'container'], array_column($items, 'kind'));
         self::assertSame(['Our team'], array_column($items[1]['children'], 'label'));
@@ -81,16 +126,16 @@ final class PlacementOptionsTest extends TestCase
 
     public function testAChildPageIsOfferedTheItemOfItsParentPageAsDefault(): void
     {
-        $built = $this->options()->build($this->context());
+        $options = $this->options();
 
-        self::assertSame([$this->menus['site']['about']], $built['menus'][1]['defaultParents'], 'the page 184 is the parent location content');
-        self::assertSame([$this->menus['all']['about']], $built['menus'][0]['defaultParents']);
-        self::assertSame([], $this->options()->build(new EditContext(null, [new ParentLocation(7, [1, 62, 7], 777)], 'eng-GB', true))['menus'][1]['defaultParents']);
+        self::assertSame([$this->menus['site']['about']], $options->forMenu($this->menuOf('site'), 'eng-GB', [184])['defaultParents'], 'the page 184 is the parent location content');
+        self::assertSame([$this->menus['all']['about']], $options->forMenu($this->menuOf('all'), 'eng-GB', [184])['defaultParents']);
+        self::assertSame([], $options->forMenu($this->menuOf('site'), 'eng-GB', [777])['defaultParents']);
     }
 
     public function testWhereTheContentIsNowComesFromTheMenusNotFromTheField(): void
     {
-        $built = $this->options([$this->menus['site']['menu']])->build($this->context(12));
+        $built = $this->options([$this->menus['all']['menu'], $this->menus['site']['menu']])->build($this->context(12));
 
         $site = $this->menus['site'];
         self::assertSame([

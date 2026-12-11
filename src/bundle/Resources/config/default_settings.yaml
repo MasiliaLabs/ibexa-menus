@@ -3,3 +3,9 @@ parameters:
     masilia_ibexa_menus.default.menu_types: []
     # How long a built menu stays in the cache, in seconds. Ibexa invalidates it earlier when a content of the menu changes.
     masilia_ibexa_menus.default.cache_ttl: 86400
+    # How many revisions of a menu are kept, to see what changed and to restore (the baseline counts as one; 0: no history is kept).
+    masilia_ibexa_menus.default.history_size: 20
+    # The content tree of the menu editor. `hidden_content_types`: identifiers of content types that it leaves out (a container that only holds
+    # blocks, for example: the pages under it are not reachable from the tree, but they are found by the search).
+    masilia_ibexa_menus.default.content_tree:
+        hidden_content_types: []

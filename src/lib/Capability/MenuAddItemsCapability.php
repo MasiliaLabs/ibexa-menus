@@ -15,13 +15,14 @@ use Masilia\IbexaMenus\Edit\ItemArguments;
 use Masilia\IbexaMenus\Edit\TreeEdit;
 use Masilia\IbexaMenus\Exchange\ContentReferences;
 use Masilia\IbexaMenus\Language\Languages;
+use Masilia\IbexaMenus\Security\MenuAccess;
 
 /** @internal */
 final class MenuAddItemsCapability extends AbstractMenuWriteCapability
 {
-    public function __construct(MenuService $menus, Languages $languages, ContentReferences $references, private readonly ItemArguments $inputs)
+    public function __construct(MenuService $menus, Languages $languages, MenuAccess $access, ContentReferences $references, private readonly ItemArguments $inputs)
     {
-        parent::__construct($menus, $languages, $references);
+        parent::__construct($menus, $languages, $access, $references);
     }
 
     public function name(): string

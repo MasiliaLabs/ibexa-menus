@@ -31,10 +31,29 @@ export interface MenuDto {
     remoteId: string;
     name: string;
     type: string | null;
+    /** What the menu is for: the name of a site (a siteaccess group) or of a siteaccess; null for every site (or, with a location, a menu of before the scopes) */
+    scope: string | null;
+    /** The site that a menu of before the scopes would be given: the only one that has its location (null when there is none or several) */
+    suggestedScope: string | null;
+    /** The location of the tree of the menu: follows from the scope */
     rootLocationId: number | null;
     /** The root told by name, for the picker (null when there is none or it cannot be read) */
     root: { id: number; name: string; path: string[] } | null;
     itemCount: number;
+    /** Whether the user may change this menu (the right can be limited to some sites) */
+    canManage: boolean;
+}
+
+export interface ScopeDto {
+    /** null for every site */
+    id: string | null;
+    kind: 'all' | 'site' | 'siteaccess';
+    /** For a siteaccess: its site */
+    site: string | null;
+    siteaccesses: string[];
+    root: { id: number; name: string } | null;
+    /** Whether the user may make a menu for it */
+    canCreate: boolean;
 }
 
 export interface MenuTypeDto {
@@ -50,6 +69,7 @@ export interface LanguageDto {
 export interface ListData {
     menus: MenuDto[];
     types: MenuTypeDto[];
+    scopes: ScopeDto[];
     languages: LanguageDto[];
     canManage: boolean;
 }
@@ -83,6 +103,9 @@ export interface MenuNode {
 export interface MenuHeader {
     name: string;
     type: string | null;
+    /** What the menu is for (null: every site) */
+    scope: string | null;
+    /** Only for a menu of before the scopes that no site matches: the location that it keeps while its scope is null */
     rootLocationId: number | null;
 }
 
@@ -101,6 +124,6 @@ export interface PayloadItem {
 
 export interface Payload {
     version: string;
-    menu?: MenuHeader;
+    menu?: Record<string, unknown>;
     items: PayloadItem[];
 }

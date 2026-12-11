@@ -17,7 +17,7 @@ use Masilia\IbexaMenus\Language\Languages;
  * contents named by remote id, since the ids are not the same everywhere. What has its default value is left out (a group has no address,
  * an item is active).
  *
- *   { "format": "masilia-menus/1", "menus": [ { name, type, remote_id, root_location_remote_id | root_location_id, items: […] } ] }
+ *   { "format": "masilia-menus/1", "menus": [ { name, type, remote_id, scope | root_location_remote_id | root_location_id, items: […] } ] }
  *
  * @internal
  */
@@ -61,8 +61,9 @@ final readonly class MenuExporter
         $menu = $tree->menu;
         $document = ['name' => $menu->name, 'type' => $menu->type, 'remote_id' => $menu->remoteId];
 
-        if ($menu->rootLocationId === null) {
-            $document['root_location_id'] = null;
+        if ($menu->scope !== null || $menu->rootLocationId === null) {
+            // What the menu is for (null: every site); its root follows from it.
+            $document['scope'] = $menu->scope;
         } else {
             $remoteId = $this->references->locationRemoteId($menu->rootLocationId);
             if ($remoteId === null) {
