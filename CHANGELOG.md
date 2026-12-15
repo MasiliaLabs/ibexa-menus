@@ -4,6 +4,16 @@ All notable changes to `masilia/ibexa-menus` are documented here. The format fol
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-15
+
+### Added
+- The layout of `masilia/ibexa-blocks` 0.15 gets its menus from the **siteaccess** that serves the request (`BlocksCurrentPageMenuProvider`), not from the root of the site, and the header marks the page that is shown (`current`) and the items above it (`inTrail`), and a link whose address is the page shown (a path on the site: no query, no closing slash, never an address with a host). With an older `ibexa-blocks` nothing changes.
+- **Languages follow the siteaccess.** A menu is written in the languages of the siteaccesses of its scope (a siteaccess, a site, every site): the editor offers those, plus the languages in which an item already has a text; a text meant for every language is written under them. The scope choices of the admin API carry their `languages`, and a loaded menu its own.
+- A link or a group with no name in the language of a siteaccess that shows the menu (so that it is not shown there) is flagged in the editor (*Not translated*, with the siteaccesses) and listed, for information, by `masilia:menus:check`.
+
+### Changed
+- The **active trail** follows the menu tree: `inTrail` marks the parents of the current item in the menu (and the item itself), no longer every item whose page is above the page on the site, so a "Home" item with no children is not in the trail of the other pages. A page that the menu does not list puts the nearest item above it that has children in the trail.
+
 ## [0.2.0] - 2026-12-11
 
 ### Added
@@ -49,7 +59,8 @@ All notable changes to `masilia/ibexa-menus` are documented here. The format fol
 ### Fixed
 - Compared with the Novactive bundle: a name or an address is no longer lost on a save (a value of `0` or an empty text was filtered out), the names per language no longer collapse after a move, two items that point at the same page are both kept, the menu cache is used and invalidated by what changes, a menu built for an editor is no longer served to visitors, a rename or move of a page changes the menu at once, and the bulk delete and the field type checkboxes work on Ibexa 5.
 
-[Unreleased]: https://github.com/MasiliaLabs/ibexa-menus/compare/0.2.0...HEAD
+[Unreleased]: https://github.com/MasiliaLabs/ibexa-menus/compare/0.2.1...HEAD
+[0.2.1]: https://github.com/MasiliaLabs/ibexa-menus/compare/0.2.0...0.2.1
 [0.2.0]: https://github.com/MasiliaLabs/ibexa-menus/compare/0.1.1...0.2.0
 [0.1.1]: https://github.com/MasiliaLabs/ibexa-menus/compare/0.1.0...0.1.1
 [0.1.0]: https://github.com/MasiliaLabs/ibexa-menus/releases/tag/0.1.0

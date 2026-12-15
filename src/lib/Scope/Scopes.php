@@ -41,6 +41,15 @@ interface Scopes
     public function siteaccessesOf(?string $scope): array;
 
     /**
+     * The languages a scope is read in: those of its front siteaccesses (each the list of its `languages`, its own language first and then its
+     * fallbacks), once each, in the order they come. Every siteaccess of a site shows its own language, so the languages of a site are those of
+     * all its siteaccesses, and those of every site are all of them.
+     *
+     * @return list<string> the codes ("eng-GB")
+     */
+    public function languagesOf(?string $scope): array;
+
+    /**
      * The sites whose front siteaccesses all have this root, by name: what a menu that only knows a root belongs to.
      *
      * @return list<string>

@@ -1,0 +1,8 @@
+# Loaded only when the ibexa-blocks installed has the contract that tells the provider which page is shown (0.15).
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+        public: false
+
+    Masilia\IbexaMenus\Integration\BlocksCurrentPageMenuProvider: ~

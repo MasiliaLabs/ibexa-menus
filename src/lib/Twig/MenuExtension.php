@@ -4,14 +4,12 @@ declare(strict_types=1);
 
 namespace Masilia\IbexaMenus\Twig;
 
-use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
-use Ibexa\Contracts\Core\Repository\Exceptions\UnauthorizedException;
-use Ibexa\Contracts\Core\Repository\LocationService;
 use Ibexa\Contracts\Core\Repository\Values\Content\Location;
 use Ibexa\Core\MVC\Symfony\View\LocationValueView;
 use Knp\Menu\ItemInterface;
 use Masilia\Contracts\IbexaMenus\MenuResolver;
 use Masilia\IbexaMenus\Knp\KnpMenuFactory;
+use Masilia\IbexaMenus\Knp\LocationPath;
 use Twig\Extension\AbstractExtension;
 use Twig\TwigFunction;
 
@@ -27,7 +25,7 @@ final class MenuExtension extends AbstractExtension
     public function __construct(
         private readonly MenuResolver $resolver,
         private readonly KnpMenuFactory $factory,
-        private readonly LocationService $locations,
+        private readonly LocationPath $path,
     ) {
     }
 
@@ -45,7 +43,7 @@ final class MenuExtension extends AbstractExtension
         // Without a root: the menu of the current siteaccess, the most specific that there is (the siteaccess, its site, every site).
         $menu = $rootLocationId === null ? $this->resolver->resolveCurrent($type) : $this->resolver->resolve($type, $rootLocationId);
 
-        return $menu === null ? null : $this->factory->create($menu, $this->pathOf($current ?? $this->shown($context)));
+        return $menu === null ? null : $this->factory->create($menu, $this->path->of($current ?? $this->shown($context)));
     }
 
     /**
@@ -60,22 +58,5 @@ final class MenuExtension extends AbstractExtension
         $view = \is_object($request) && property_exists($request, 'attributes') && \is_object($request->attributes) && method_exists($request->attributes, 'get') ? $request->attributes->get('view') : null;
 
         return $view instanceof LocationValueView ? $view->getLocation() : null;
-    }
-
-    /** @return list<int> the ids of the locations from the root down to the page; none when there is no page, or it cannot be read */
-    private function pathOf(Location|int|null $page): array
-    {
-        if (\is_int($page)) {
-            try {
-                $page = $this->locations->loadLocation($page);
-            } catch (NotFoundException|UnauthorizedException) {
-                return [];
-            }
-        }
-        if (!$page instanceof Location) {
-            return [];
-        }
-
-        return array_values(array_map(intval(...), array_filter(explode('/', $page->pathString), static fn (string $part): bool => $part !== '')));
     }
 }

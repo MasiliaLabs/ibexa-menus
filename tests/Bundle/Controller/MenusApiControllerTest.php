@@ -152,9 +152,27 @@ final class MenusApiControllerTest extends TestCase
         self::assertSame('site_ar', $menus['Arabic']['scope']);
         self::assertNull($menus['Arabic']['suggestedScope'], 'a menu that has a scope has nothing to suggest');
         self::assertNull($menus['Unknown root']['suggestedScope'], 'no site has this root');
-        self::assertContains(['id' => null, 'canCreate' => true, 'kind' => 'all', 'site' => null, 'siteaccesses' => ['africa_integrates', 'mattcch', 'site', 'site_ar', 'site_fr'], 'root' => null], $data['scopes']);
+        self::assertContains(['id' => null, 'canCreate' => true, 'kind' => 'all', 'site' => null, 'siteaccesses' => ['africa_integrates', 'mattcch', 'site', 'site_ar', 'site_fr'], 'languages' => [['code' => 'eng-GB', 'name' => 'English (United Kingdom)'], ['code' => 'fre-FR', 'name' => 'French']], 'root' => null], $data['scopes']);
         $site = array_values(array_filter($data['scopes'], static fn (array $scope): bool => $scope['id'] === 'site_group'))[0];
         self::assertSame(['site', ['site', 'site_ar', 'site_fr'], ['id' => 62, 'name' => 'Home']], [$site['kind'], $site['siteaccesses'], $site['root']]);
+    }
+
+    public function testEachScopeOfTheListAndEachMenuLoadedHasTheLanguagesOfItsSiteaccesses(): void
+    {
+        $french = $this->service->createMenu(new MenuDraft('French', 'main', null, null, 'site_fr'));
+        $this->service->saveTree($french->id, [
+            new ItemDraft(ItemKind::Link, LocalizedText::of(['eng-GB' => 'Home', 'fre-FR' => 'Accueil']), LocalizedText::of(['eng-GB' => '/', 'fre-FR' => '/'])),
+        ], $this->service->loadTree($french->id)->version);
+        $plain = $this->service->createMenu(new MenuDraft('Plain', 'menu_footer', null, null, 'mattcch_group'));
+
+        $scopes = array_column($this->json($this->controller()->list())['scopes'], 'languages', 'id');
+        $code = static fn (array $languages): array => array_column($languages, 'code');
+
+        self::assertSame(['fre-FR'], $code($scopes['site_fr']), 'the French siteaccess is written in French');
+        self::assertSame(['eng-GB'], $code($scopes['site_ar']), 'Arabic is not enabled in the repository: only its fallback');
+        self::assertSame(['eng-GB', 'fre-FR'], $code($scopes['site_group']));
+        self::assertSame(['fre-FR', 'eng-GB'], $code($this->json($this->controller()->load($french->id))['languages']), 'the scope first, then the language in which an item already has a text: nothing is hidden');
+        self::assertSame(['eng-GB'], $code($this->json($this->controller()->load($plain->id))['languages']));
     }
 
     public function testAMenuForASiteaccessIsCreatedAndTheSameScopeTwiceIs409(): void

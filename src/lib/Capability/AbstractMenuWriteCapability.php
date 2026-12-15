@@ -16,6 +16,8 @@ use Masilia\Contracts\IbexaMenus\Value\SaveResult;
 use Masilia\IbexaMenus\Edit\TreeEdit;
 use Masilia\IbexaMenus\Exchange\ContentReferences;
 use Masilia\IbexaMenus\Language\Languages;
+use Masilia\IbexaMenus\Language\MenuLanguages;
+use Masilia\IbexaMenus\Scope\Scopes;
 use Masilia\IbexaMenus\Security\MenuAccess;
 use Masilia\IbexaMenus\Tree\TreePlanner;
 
@@ -36,6 +38,7 @@ abstract class AbstractMenuWriteCapability extends AbstractMenuCapability
         Languages $languages,
         MenuAccess $access,
         protected readonly ContentReferences $references,
+        private readonly Scopes $scopes,
     ) {
         parent::__construct($menus, $languages, $access);
     }
@@ -50,12 +53,13 @@ abstract class AbstractMenuWriteCapability extends AbstractMenuCapability
      *
      * @param list<ItemDraft>      $tree
      * @param array<string, mixed> $arguments
+     * @param list<string>         $languages the languages of the scope of the menu: what a text for every language is written in
      *
      * @return list<ItemDraft>
      *
      * @throws InvalidArgumentException with what to tell the model
      */
-    abstract protected function edit(array $tree, array $arguments): array;
+    abstract protected function edit(array $tree, array $arguments, array $languages): array;
 
     /**
      * One line for the person who approves: what is done.
@@ -134,8 +138,10 @@ abstract class AbstractMenuWriteCapability extends AbstractMenuCapability
             throw new InvalidArgumentException(sprintf('You may not change the menu "%s": your role does not give you the menus of its site.', $tree->menu->name));
         }
         $before = TreeEdit::drafts($tree->items);
-        $after = $this->edit($before, $arguments);
-        (new TreePlanner($this->languages->codes()))->plan($tree->items, $after);
+        // A text meant for every language is written in the languages of the scope of the menu, here as in the planner.
+        $languages = (new MenuLanguages($this->languages, $this->scopes))->forScope($tree->menu->scope, $tree->menu->rootLocationId);
+        $after = $this->edit($before, $arguments, $languages);
+        (new TreePlanner($languages))->plan($tree->items, $after);
 
         return [$tree, $before, $after];
     }

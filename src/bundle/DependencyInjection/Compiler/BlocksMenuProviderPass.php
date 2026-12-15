@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Masilia\Bundle\IbexaMenus\DependencyInjection\Compiler;
 
 use Masilia\Contracts\IbexaBlocks\MenuProvider;
+use Masilia\IbexaMenus\Integration\BlocksCurrentPageMenuProvider;
 use Masilia\IbexaMenus\Integration\BlocksMenuProvider;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -26,6 +27,7 @@ final class BlocksMenuProviderPass implements CompilerPassInterface
             return;
         }
 
-        $container->setAlias(MenuProvider::class, BlocksMenuProvider::class);
+        // The layout that tells the provider which page is shown gets the provider that marks it; the older layouts get the one that is given a root.
+        $container->setAlias(MenuProvider::class, $container->hasDefinition(BlocksCurrentPageMenuProvider::class) ? BlocksCurrentPageMenuProvider::class : BlocksMenuProvider::class);
     }
 }

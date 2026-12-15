@@ -9,6 +9,7 @@ use Ibexa\Bundle\Core\DependencyInjection\Configuration\SiteAccessAware\Configur
 use Ibexa\Contracts\HttpCache\PurgeClient\PurgeClientInterface;
 use Kaliop\IbexaMigrationBundle\Core\Executor\RepositoryExecutor;
 use Masilia\Contracts\IbexaAi\Os\Capability;
+use Masilia\Contracts\IbexaBlocks\CurrentPageMenuProvider;
 use Masilia\Contracts\IbexaBlocks\MenuProvider;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -77,6 +78,9 @@ final class MasiliaIbexaMenusExtension extends Extension implements PrependExten
         $loader->load('field_type.yaml');
         if (interface_exists(MenuProvider::class)) {
             $loader->load('blocks.yaml');
+            if (interface_exists(CurrentPageMenuProvider::class)) {
+                $loader->load('blocks_current_page.yaml');
+            }
         }
         // The capabilities of the assistant only when masilia/ibexa-ai is there to run them.
         if (interface_exists(Capability::class)) {

@@ -15,6 +15,7 @@ use Masilia\Contracts\IbexaMenus\Value\ResolvedItem;
 use Masilia\Contracts\IbexaMenus\Value\ResolvedMenu;
 use Masilia\IbexaMenus\Integration\BlocksMenuProvider;
 use Masilia\IbexaMenus\Knp\KnpMenuFactory;
+use Masilia\IbexaMenus\Knp\LocationPath;
 use Masilia\IbexaMenus\Twig\MenuExtension;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
@@ -65,7 +66,7 @@ final class MenuRenderingTest extends TestCase
         $twig = new Environment(new ArrayLoader([
             't' => '{% set menu = masilia_menu("main") %}{% for item in menu.children %}<a href="{{ item.uri }}" target="{{ item.linkAttribute("target") }}">{{ item.label }}</a>{% endfor %}|{{ masilia_menu("menu_footer", 313) is null ? "none" : "some" }}',
         ]));
-        $twig->addExtension(new MenuExtension($this->resolver(), new KnpMenuFactory(new MenuFactory()), $this->createStub(LocationService::class)));
+        $twig->addExtension(new MenuExtension($this->resolver(), new KnpMenuFactory(new MenuFactory()), new LocationPath($this->createStub(LocationService::class))));
 
         self::assertSame('<a href="https://docs.test" target="_blank">Docs</a>|none', $twig->render('t'));
         self::assertSame(['main:current', 'menu_footer:313'], $this->asked, 'Without a root the menu is the one of the current siteaccess; with one, the one of that site.');
@@ -77,7 +78,7 @@ final class MenuRenderingTest extends TestCase
         $locations = $this->createStub(LocationService::class);
         $locations->method('loadLocation')->willReturnCallback(static fn (int $id): Location => isset($paths[$id]) ? new Location(['id' => $id, 'pathString' => $paths[$id]]) : throw new \Ibexa\Core\Base\Exceptions\NotFoundException('location', $id));
         $twig = new Environment(new ArrayLoader(['t' => $template]));
-        $twig->addExtension(new MenuExtension($this->trailResolver(), new KnpMenuFactory(new MenuFactory()), $locations));
+        $twig->addExtension(new MenuExtension($this->trailResolver(), new KnpMenuFactory(new MenuFactory()), new LocationPath($locations)));
 
         return $twig;
     }

@@ -138,6 +138,21 @@ final class DoctrineMenuServiceTest extends TestCase
         self::assertSame(2, $this->repository->itemCounted);
     }
 
+    public function testATextForEveryLanguageIsWrittenInTheLanguagesOfTheScopeOfTheMenu(): void
+    {
+        $everyLanguage = static fn (): ItemDraft => new ItemDraft(ItemKind::Link, LocalizedText::of([LocalizedText::ANY => 'Contact']), LocalizedText::of([LocalizedText::ANY => '/contact']));
+        $stored = function (?string $scope) use ($everyLanguage): array {
+            $menu = $this->service->createMenu(new MenuDraft('Main '.($scope ?? 'all'), 'main', null, null, $scope));
+            $saved = $this->service->saveTree($menu->id, [$everyLanguage()], $this->service->loadTree($menu->id)->version)->tree;
+
+            return $saved->items[0]->name->toArray();
+        };
+
+        self::assertSame(['fre-FR' => 'Contact'], $stored('site_fr'), 'a menu of the French siteaccess is written in French only');
+        self::assertSame(['eng-GB' => 'Contact', 'fre-FR' => 'Contact'], $stored('site_group'), 'a site: the languages of its siteaccesses that the repository has enabled');
+        self::assertSame(['eng-GB' => 'Contact', 'fre-FR' => 'Contact'], $stored(null), 'every site: all the languages that a site shows');
+    }
+
     public function testDeleteUnknownMenuThrows(): void
     {
         $this->expectException(MenuNotFound::class);

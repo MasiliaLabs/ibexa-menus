@@ -1,4 +1,4 @@
-import type { MenuDto, MenuHeader, ScopeDto } from './types';
+import type { LanguageDto, MenuDto, MenuHeader, MenuNode, ScopeDto } from './types';
 
 /** The value of the dropdown for "every site" (a siteaccess or a group is never called `*`). */
 export const EVERY_SITE = '*';
@@ -96,4 +96,70 @@ export function headerPayload(header: MenuHeader): Record<string, unknown> {
     }
 
     return { name: header.name, type: header.type, scope: header.scope };
+}
+
+/** The languages in which an item of the tree has a text (the name of a link or of a group, or its address). */
+export function usedLanguages(nodes: readonly MenuNode[]): Set<string> {
+    const used = new Set<string>();
+    const walk = (level: readonly MenuNode[]): void => {
+        for (const node of level) {
+            [...Object.keys(node.name), ...Object.keys(node.url)].forEach((code) => used.add(code));
+            walk(node.children);
+        }
+    };
+    walk(nodes);
+
+    return used;
+}
+
+/**
+ * The languages the editor offers for a menu that is for `scope`: those of the scope, then the other enabled languages in which an item already
+ * has a text (so that none of the texts of the menu becomes unreachable). A scope that is not known is written in every enabled language.
+ */
+export function editorLanguages(scopes: readonly ScopeDto[], scope: string | null, nodes: readonly MenuNode[], enabled: readonly LanguageDto[]): LanguageDto[] {
+    const own = scopes.find((choice) => choice.id === scope)?.languages ?? enabled;
+    const used = usedLanguages(nodes);
+    const extra = enabled.filter((language) => used.has(language.code) && !own.some((known) => known.code === language.code));
+
+    return [...own, ...extra];
+}
+
+/** The names of languages, as a sentence part ("English, French"). */
+export function languageNames(languages: readonly LanguageDto[]): string {
+    return languages.map((language) => language.name).join(', ');
+}
+
+/**
+ * The siteaccesses that show a menu of this scope: those of the scope chosen, or every front siteaccess for "every site". A menu that keeps a
+ * location of before the scopes has no scope to read them from: none (nothing is said of it).
+ */
+export function reachOf(scopes: readonly ScopeDto[], header: Pick<MenuHeader, 'scope' | 'rootLocationId'>): string[] {
+    if (header.scope === null && header.rootLocationId !== null) {
+        return [];
+    }
+
+    return scopes.find((choice) => choice.id === header.scope)?.siteaccesses ?? [];
+}
+
+/**
+ * The items that a siteaccess would not show for want of a name: a link or a group has to have a text in the languages that the siteaccess
+ * reads (its own and its fallbacks). A page takes its name from the page, whatever it says here. Gives, by the key of the item, the
+ * siteaccesses that miss its name.
+ */
+export function untranslatedItems(nodes: readonly MenuNode[], siteaccesses: readonly string[], chains: Readonly<Record<string, readonly string[]>>): Map<string, string[]> {
+    const found = new Map<string, string[]>();
+    const walk = (level: readonly MenuNode[]): void => {
+        for (const node of level) {
+            if (node.kind !== 'content') {
+                const without = siteaccesses.filter((siteaccess) => !(chains[siteaccess] ?? []).some((code) => (node.name[code] ?? '').trim() !== ''));
+                if (without.length > 0) {
+                    found.set(node.key, without);
+                }
+            }
+            walk(node.children);
+        }
+    };
+    walk(nodes);
+
+    return found;
 }

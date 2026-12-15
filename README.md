@@ -101,6 +101,14 @@ Open **Admin > Content > Menus**. Create a menu (a name, a type, and the **site*
 
 A menu has a *scope*: a siteaccess group (a site), a single siteaccess, or none (every site). For a type, the page takes the first menu found in this order: the menu of **its siteaccess**, the menu of **its site**, the menu of another group it belongs to, the menu for **every site**. A menu made for `site_ar` therefore replaces the menu of its site on that siteaccess only. The root location of a menu comes from its scope (`content.tree_root.location_id`), so the sites you already have are the roots you already use. Menus from before the scopes have a root and no scope: they keep working by root, and `masilia:menus:check --fix` gives each the one site that has that root.
 
+### Languages: what a menu is written in
+
+A siteaccess has an ordered list of `languages` (its own language first, then its fallbacks): that list is the **only** fallback a menu has, as for the content of the site. There is no second fallback at the level of the menu.
+
+- A menu is written in the languages of the siteaccesses of its scope: a menu for a siteaccess in its list, a menu for a site in those of all its siteaccesses, a menu for every site in all of them. The editor offers those (the ones the repository has enabled), and a text meant for every language is written under them; a language in which an item already has a text stays offered, so that nothing is lost when the scope changes.
+- The usual model is **one menu per site, with a text per language**: one structure, named in each language. Make a menu for one siteaccess only when its structure differs there.
+- A link or a group with no name in the language of a siteaccess is **not shown** there (a page takes its name from the page). The editor says so on the row (*Not translated*, with the siteaccesses that miss it), and `masilia:menus:check` lists them for information.
+
 ### Permissions
 
 `masilia_menu/view` lists and reads, `manage` changes and deletes, `place` allows putting a page in a menu from its content form (`manage` implies `place`). Limit a policy by **SiteAccess** in the role form: a menu for a siteaccess needs that siteaccess, a menu for a site needs one of its siteaccesses, a menu for every site needs all of them. The menu list, the editor, the field `menuitem`, the REST-like API and the assistant capabilities all apply it; a page published by someone without `place` on a menu leaves that menu as it is.
@@ -119,7 +127,9 @@ A menu has a *scope*: a siteaccess group (a site), a single siteaccess, or none 
 {% endif %}
 ```
 
-`masilia_menu(type, root?, current?)` gives the menu of that type for the siteaccess of the request (see *Scopes*; or for the root location you pass), as a KnpMenu item, or `null` when there is none. **Active trail:** the item of the page being shown has `item.isCurrent`, and the items above it (in the menu, and the items of the pages above it in the content tree) have `item.extra('inTrail')`. The page is the location of the current view; pass a `Location` or a location id as `current` to choose another. Nothing of it is cached. A *group* has a `label` and children and no link; a *page* item has the extras `contentId`, `locationId` and `locationRemoteId`. With `masilia/ibexa-blocks`, the layout of a theme reads its menus from here without a template of yours.
+`masilia_menu(type, root?, current?)` gives the menu of that type for the siteaccess of the request (see *Scopes*; or for the root location you pass), as a KnpMenu item, or `null` when there is none. **Active trail:** the item of the page being shown has `item.isCurrent`, and the items above it **in the menu tree** have `item.extra('inTrail')` (the current item too). A page that the menu does not list puts the nearest item above it that has children, and the menu branch above that item, in the trail, with no item current; an item with no children, such as a "Home" leaf, is never in the trail of another page. The page is the location of the current view; pass a `Location` or a location id as `current` to choose another. Nothing of it is cached. A *group* has a `label` and children and no link; a *page* item has the extras `contentId`, `locationId` and `locationRemoteId`. With `masilia/ibexa-blocks`, the layout of a theme reads its menus from here without a template of yours.
+
+**The layout of `masilia/ibexa-blocks`** (0.15 and later) needs no template call: the header and the footer get their menus from the siteaccess of the request, and the header marks the page that is shown (`current`) and the items above it (`inTrail`) as `masilia_menu()` does, and also a *link* whose address is the page shown (a link to `/`, say, has no location to match). The footer is cached once for the site, so it marks no page. With an older `ibexa-blocks` the layout asks by the root of the site and marks nothing.
 
 ### The field type `menuitem`
 
@@ -154,7 +164,7 @@ php bin/console masilia:menus:export [--menu <id|remote-id>]… [-o menus.json]
 # Create or update the menus of a file; --dry-run says what would change; --strict refuses the whole file if one menu cannot be imported
 php bin/console masilia:menus:import menus.json [--dry-run] [--strict]
 
-# Check the stored items (content ids, contents that are gone, old plain-text names, addresses the policy refuses, menus without a site); --fix repairs content_id and gives each menu its site
+# Check the stored items (content ids, contents that are gone, old plain-text names, addresses the policy refuses, menus without a site, links and groups with no name in the language of a siteaccess); --fix repairs content_id and gives each menu its site
 php bin/console masilia:menus:check [--fix]
 ```
 

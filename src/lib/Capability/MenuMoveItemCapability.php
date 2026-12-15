@@ -59,7 +59,7 @@ final class MenuMoveItemCapability extends AbstractMenuWriteCapability
         ];
     }
 
-    protected function edit(array $tree, array $arguments): array
+    protected function edit(array $tree, array $arguments, array $languages): array
     {
         $id = (int) ($arguments['item_id'] ?? 0);
         $where = TreeEdit::locate($tree, $id) ?? throw new InvalidArgumentException(sprintf('There is no item %d in this menu (menu.tree gives the ids).', $id));

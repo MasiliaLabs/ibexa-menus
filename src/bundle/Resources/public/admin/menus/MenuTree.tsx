@@ -54,6 +54,8 @@ interface MenuTreeProps {
     language: string;
     /** The keys of the items that cannot be saved as they are (shown once the person tried) */
     problems: ReadonlySet<string>;
+    /** The siteaccesses that would not show an item, by its key (it has no name in their language) */
+    untranslated: ReadonlyMap<string, readonly string[]>;
     canManage: boolean;
     onSelect: (key: string) => void;
     /** An item of the tree dropped at a place */
@@ -74,7 +76,7 @@ function targetPlace(target: DragTarget<Entry>): DropPlace {
  * the right or the left under the last item of a group to choose its level. Pages dragged from the content tree are dropped the same way.
  * The same moves are in the menu of each row, for the keyboard.
  */
-export function MenuTree({ nodes, expanded, onExpandedChange, selectedKey, language, problems, canManage, onSelect, onMove, onAddPages, onAction }: MenuTreeProps): React.ReactElement {
+export function MenuTree({ nodes, expanded, onExpandedChange, selectedKey, language, problems, untranslated, canManage, onSelect, onMove, onAddPages, onAction }: MenuTreeProps): React.ReactElement {
     const index = useMemo(() => indexOf(nodes), [nodes]);
     const current = useRef(index);
     current.current = index;
@@ -166,6 +168,7 @@ export function MenuTree({ nodes, expanded, onExpandedChange, selectedKey, langu
                             {node.content !== null && !node.content.available ? <Tag type="error" size="small">{t('badge.unavailable')}</Tag> : null}
                             {node.content !== null && node.content.available && node.content.hidden ? <Tag type="warning" size="small">{t('badge.hidden')}</Tag> : null}
                             {problems.has(node.key) ? <Tag type="error" size="small">{t('badge.problem')}</Tag> : null}
+                            {untranslated.has(node.key) ? <span title={t('badge.untranslated.title', { siteaccesses: (untranslated.get(node.key) ?? []).join(', ') })}><Tag type="warning" size="small">{t('badge.untranslated')}</Tag></span> : null}
                         </span>
                         {canManage ? (
                             <RowControls>

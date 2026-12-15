@@ -18,6 +18,7 @@ final readonly class CheckFinding
     public const string UNKNOWN_SCOPE = 'unknown_scope';
     public const string ROOT_OF_SCOPE = 'root_of_scope';
     public const string URL_REFUSED = 'url_refused';
+    public const string UNTRANSLATED = 'untranslated';
 
     /**
      * @param int  $itemId   the item, or 0 for a finding about the menu

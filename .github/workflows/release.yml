@@ -12,6 +12,6 @@ jobs:
     # and the comparison of the PHP with the previous version (it stops the release when the version does not allow a break; a class
     # marked @internal is not API).
     release:
-        uses: MasiliaLabs/ibexa-dev-tools/.github/workflows/release.yml@1.0.3
+        uses: MasiliaLabs/ibexa-dev-tools/.github/workflows/release.yml@1.0.7
         with:
             extensions: curl, dom, gd, intl, pdo_mysql, sodium, xsl

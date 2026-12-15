@@ -15,14 +15,15 @@ use Masilia\IbexaMenus\Edit\ItemArguments;
 use Masilia\IbexaMenus\Edit\TreeEdit;
 use Masilia\IbexaMenus\Exchange\ContentReferences;
 use Masilia\IbexaMenus\Language\Languages;
+use Masilia\IbexaMenus\Scope\Scopes;
 use Masilia\IbexaMenus\Security\MenuAccess;
 
 /** @internal */
 final class MenuAddItemsCapability extends AbstractMenuWriteCapability
 {
-    public function __construct(MenuService $menus, Languages $languages, MenuAccess $access, ContentReferences $references, private readonly ItemArguments $inputs)
+    public function __construct(MenuService $menus, Languages $languages, MenuAccess $access, ContentReferences $references, Scopes $scopes, private readonly ItemArguments $inputs)
     {
-        parent::__construct($menus, $languages, $access, $references);
+        parent::__construct($menus, $languages, $access, $references, $scopes);
     }
 
     public function name(): string
@@ -87,7 +88,7 @@ final class MenuAddItemsCapability extends AbstractMenuWriteCapability
         ];
     }
 
-    protected function edit(array $tree, array $arguments): array
+    protected function edit(array $tree, array $arguments, array $languages): array
     {
         $new = $this->inputs->drafts($arguments['items'] ?? null);
         $this->checkContents($new);

@@ -19,6 +19,7 @@ use Masilia\IbexaMenus\Cache\MenuCacheInvalidator;
 use Masilia\IbexaMenus\History\NoRevisions;
 use Masilia\IbexaMenus\History\RevisionRecorder;
 use Masilia\IbexaMenus\Language\Languages;
+use Masilia\IbexaMenus\Language\MenuLanguages;
 use Masilia\IbexaMenus\Persistence\Entity\ContainerMenuItem;
 use Masilia\IbexaMenus\Persistence\Entity\ContentMenuItem;
 use Masilia\IbexaMenus\Persistence\Entity\LinkMenuItem;
@@ -164,7 +165,8 @@ final readonly class DoctrineMenuService implements MenuService
                 $menu->change($header->name, $header->type, $root, $header->scope);
             }
 
-            $plan = (new TreePlanner($this->languages->codes()))->plan($current, $items);
+            // A text meant for every language is written in the languages of the scope the menu has now (the one this save gives it, if it changes).
+            $plan = (new TreePlanner((new MenuLanguages($this->languages, $this->scopes))->forScope($menu->scope(), $menu->rootLocationId())))->plan($current, $items);
 
             $idMap = $this->apply($menu, $rows, $plan->items, $plan->removedIds);
 

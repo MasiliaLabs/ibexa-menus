@@ -237,6 +237,11 @@
         <target>Site</target>
         <note>key: field.scope</note>
       </trans-unit>
+      <trans-unit id="field.scope.languages" resname="field.scope.languages">
+        <source>field.scope.languages</source>
+        <target>Written in: %languages%.</target>
+        <note>key: field.scope.languages</note>
+      </trans-unit>
       <trans-unit id="field.scope.hint" resname="field.scope.hint">
         <source>field.scope.hint</source>
         <target>Where the menu is shown: every site, a site, or only one of its siteaccesses. A menu for a siteaccess takes the place of the menu of its site there.</target>
@@ -441,6 +446,16 @@
         <source>badge.hidden</source>
         <target>Page hidden</target>
         <note>key: badge.hidden</note>
+      </trans-unit>
+      <trans-unit id="badge.untranslated" resname="badge.untranslated">
+        <source>badge.untranslated</source>
+        <target>Not translated</target>
+        <note>key: badge.untranslated</note>
+      </trans-unit>
+      <trans-unit id="badge.untranslated.title" resname="badge.untranslated.title">
+        <source>badge.untranslated.title</source>
+        <target>No name in the language of: %siteaccesses%. The item is not shown there.</target>
+        <note>key: badge.untranslated.title</note>
       </trans-unit>
       <trans-unit id="badge.problem" resname="badge.problem">
         <source>badge.problem</source>

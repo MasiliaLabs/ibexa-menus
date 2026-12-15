@@ -16,8 +16,8 @@ import { MenuTree } from './MenuTree';
 import type { RowAction } from './MenuTree';
 import { addNode, ancestorKeys, brokenItems, count, createNode, descendantCount, displayName, dropMove, dropPages, find, fromApi, indent, keyAfterSave, moveBy, nodeAtPath, outdent, removeNode, signature, toPayload, updateNode, validate } from './tree';
 import type { DropPlace, Issue } from './tree';
-import { headerOf, scopeOptions, scopeValue, withScope } from './scopes';
-import type { Kind, ListData, MenuDto, MenuHeader, MenuNode, TreeData } from './types';
+import { editorLanguages, headerOf, languageNames, reachOf, scopeOptions, scopeValue, untranslatedItems, withScope } from './scopes';
+import type { Kind, LanguageDto, ListData, MenuDto, MenuHeader, MenuNode, TreeData } from './types';
 import type { Udw } from './udw';
 
 interface MenuEditorProps {
@@ -48,12 +48,23 @@ export function MenuEditor({ api, menuId, data, listUrl, udw }: MenuEditorProps)
     const [selected, setSelected] = useState<string | null>(null);
     const [expanded, setExpanded] = useState<string[]>([]);
     const [language, setLanguage] = useState(data.languages[0]?.code ?? 'eng-GB');
+    // The languages of the menu as the server gave them, and the scope and location they were worked out for.
+    const [served, setServed] = useState<{ languages: LanguageDto[]; scope: string | null; root: number | null }>({ languages: data.languages, scope: null, root: null });
     const [busy, setBusy] = useState(false);
     const [problems, setProblems] = useState<FieldProblem[]>([]);
     const [conflict, setConflict] = useState(false);
     const [attempted, setAttempted] = useState(false);
     const [removing, setRemoving] = useState<string | null>(null);
     const sequence = useRef(0);
+
+    // The languages of the menu: those the server gave for the scope it was loaded with; once the scope is changed on the page, those of the new one.
+    const languages = useMemo(
+        () => (header.scope === served.scope && header.rootLocationId === served.root ? served.languages : editorLanguages(data.scopes, header.scope, nodes, data.languages)),
+        [header.scope, header.rootLocationId, served, data.scopes, data.languages, nodes],
+    );
+    // What the siteaccesses of the scope would leave out for want of a name in their language: said on the row, as it is typed.
+    const untranslated = useMemo(() => untranslatedItems(nodes, reachOf(data.scopes, header), data.chains), [nodes, data.scopes, data.chains, header]);
+    const activeLanguage = languages.some((option) => option.code === language) ? language : (languages[0]?.code ?? language);
 
     const apply = useCallback((tree: TreeData, keepSelected: string | null): void => {
         const next = fromApi(tree.items);
@@ -63,6 +74,7 @@ export function MenuEditor({ api, menuId, data, listUrl, udw }: MenuEditorProps)
         setHeader(nextHeader);
         setMenu(tree.menu);
         setBaseline(signature(next, nextHeader));
+        setServed({ languages: tree.languages, scope: nextHeader.scope, root: nextHeader.rootLocationId });
         setLoaded({ version: tree.version });
         setSelected(keepSelected !== null && find(next, keepSelected) !== null ? keepSelected : null);
     }, []);
@@ -327,7 +339,7 @@ export function MenuEditor({ api, menuId, data, listUrl, udw }: MenuEditorProps)
                     />
                     <DropdownField
                         label={t('field.scope')}
-                        hint={menu !== null && menu.scope === null && menu.rootLocationId !== null ? t('field.scope.hint_legacy') : t('field.scope.hint')}
+                        hint={`${menu !== null && menu.scope === null && menu.rootLocationId !== null ? t('field.scope.hint_legacy') : t('field.scope.hint')} ${t('field.scope.languages', { languages: languageNames(languages) })}`}
                         value={scopeValue(header)}
                         options={scopeOptions(data.scopes, menu, t)}
                         disabled={!canManage}
@@ -378,8 +390,9 @@ export function MenuEditor({ api, menuId, data, listUrl, udw }: MenuEditorProps)
                         expanded={expanded}
                         onExpandedChange={setExpanded}
                         selectedKey={selected}
-                        language={language}
+                        language={activeLanguage}
                         problems={problemKeys}
+                        untranslated={untranslated}
                         canManage={canManage}
                         onSelect={setSelected}
                         onMove={move}
@@ -393,8 +406,8 @@ export function MenuEditor({ api, menuId, data, listUrl, udw }: MenuEditorProps)
                         : (
                             <ItemPanel
                                 node={place.node}
-                                languages={data.languages}
-                                language={language}
+                                languages={languages}
+                                language={activeLanguage}
                                 onLanguage={setLanguage}
                                 issues={attempted ? (issuesByKey.get(place.node.key) ?? []) : []}
                                 canManage={canManage}

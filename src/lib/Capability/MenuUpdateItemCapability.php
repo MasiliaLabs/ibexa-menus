@@ -69,7 +69,7 @@ final class MenuUpdateItemCapability extends AbstractMenuWriteCapability
         ];
     }
 
-    protected function edit(array $tree, array $arguments): array
+    protected function edit(array $tree, array $arguments, array $languages): array
     {
         $id = (int) ($arguments['item_id'] ?? 0);
         $item = TreeEdit::find($tree, $id) ?? throw new InvalidArgumentException(sprintf('There is no item %d in this menu (menu.tree gives the ids).', $id));
@@ -90,8 +90,8 @@ final class MenuUpdateItemCapability extends AbstractMenuWriteCapability
 
         return TreeEdit::update($tree, $id, fn (ItemDraft $draft): ItemDraft => new ItemDraft(
             $draft->kind,
-            \array_key_exists('name', $arguments) ? $this->merge($draft->name, $arguments['name'], 'name') : $draft->name,
-            \array_key_exists('url', $arguments) ? $this->merge($draft->url, $arguments['url'], 'url') : $draft->url,
+            \array_key_exists('name', $arguments) ? $this->merge($draft->name, $arguments['name'], 'name', $languages) : $draft->name,
+            \array_key_exists('url', $arguments) ? $this->merge($draft->url, $arguments['url'], 'url', $languages) : $draft->url,
             \array_key_exists('target', $arguments) ? ($arguments['target'] === null ? null : (string) $arguments['target']) : $draft->target,
             isset($arguments['active']) ? (bool) $arguments['active'] : $draft->active,
             isset($arguments['content_id']) ? (int) $arguments['content_id'] : $draft->contentId,
@@ -121,7 +121,8 @@ final class MenuUpdateItemCapability extends AbstractMenuWriteCapability
         );
     }
 
-    private function merge(LocalizedText $current, mixed $patch, string $field): LocalizedText
+    /** @param list<string> $languages */
+    private function merge(LocalizedText $current, mixed $patch, string $field, array $languages): LocalizedText
     {
         if (\is_string($patch)) {
             return LocalizedText::of([LocalizedText::ANY => $patch]);
@@ -130,7 +131,7 @@ final class MenuUpdateItemCapability extends AbstractMenuWriteCapability
             throw new InvalidArgumentException(sprintf('%s is a string, or an object with a string by language.', $field));
         }
 
-        $text = $current->expandedTo($this->languages->codes());
+        $text = $current->expandedTo($languages);
         foreach ($patch as $language => $value) {
             $text = $text->with((string) $language, \is_string($value) && $value !== '' ? $value : null);
         }

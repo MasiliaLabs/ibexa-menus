@@ -16,6 +16,7 @@ final readonly class ScopeChoice
      * @param int|null     $root         the root location of the tree it shows (null for every site)
      * @param list<string> $siteaccesses the front siteaccesses it reaches
      * @param string|null  $site         for a siteaccess: the site (group) it belongs to
+     * @param list<string> $languages    the languages its siteaccesses show, once each (the languages that a menu for this scope is written in)
      */
     public function __construct(
         public ?string $id,
@@ -23,6 +24,7 @@ final readonly class ScopeChoice
         public ?int $root,
         public array $siteaccesses,
         public ?string $site = null,
+        public array $languages = [],
     ) {
     }
 }

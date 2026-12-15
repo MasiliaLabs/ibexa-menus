@@ -52,6 +52,8 @@ export interface ScopeDto {
     site: string | null;
     siteaccesses: string[];
     root: { id: number; name: string } | null;
+    /** The languages a menu for it is written in (those of its siteaccesses that the repository has enabled) */
+    languages: LanguageDto[];
     /** Whether the user may make a menu for it */
     canCreate: boolean;
 }
@@ -71,6 +73,8 @@ export interface ListData {
     types: MenuTypeDto[];
     scopes: ScopeDto[];
     languages: LanguageDto[];
+    /** What each front siteaccess reads a text in: its own language first, then its fallbacks */
+    chains: Record<string, string[]>;
     canManage: boolean;
 }
 
@@ -78,6 +82,8 @@ export interface TreeData {
     menu: MenuDto;
     version: string;
     items: ApiItem[];
+    /** The languages of the menu: those of its scope, and the ones in which an item already has a text */
+    languages: LanguageDto[];
 }
 
 export interface SavedData extends TreeData {

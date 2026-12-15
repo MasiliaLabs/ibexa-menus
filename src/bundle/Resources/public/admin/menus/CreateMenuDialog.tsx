@@ -8,7 +8,7 @@ import { Button } from '@masilia-admin-kit/ids';
 import { editHref } from './api';
 import type { Api } from './api';
 import { t } from './messages';
-import { EVERY_SITE, scopeOptions } from './scopes';
+import { EVERY_SITE, languageNames, scopeOptions } from './scopes';
 import type { ListData } from './types';
 
 interface CreateMenuDialogProps {
@@ -26,6 +26,10 @@ export function CreateMenuDialog({ api, data, editUrl, onClose }: CreateMenuDial
     const [busy, setBusy] = useState(false);
     const [problems, setProblems] = useState<FieldProblem[]>([]);
     const [error, setError] = useState<string | undefined>(undefined);
+
+    // What the chosen scope is written in: the dialog says it before the menu is made, so that nobody finds out in the editor.
+    const chosen = data.scopes.find((choice) => (choice.id ?? EVERY_SITE) === scope);
+    const scopeHint = chosen === undefined || chosen.languages.length === 0 ? t('field.scope.hint') : `${t('field.scope.hint')} ${t('field.scope.languages', { languages: languageNames(chosen.languages) })}`;
 
     const submit = async (): Promise<void> => {
         setBusy(true);
@@ -67,7 +71,7 @@ export function CreateMenuDialog({ api, data, editUrl, onClose }: CreateMenuDial
                 />
                 <DropdownField
                     label={t('field.scope')}
-                    hint={t('field.scope.hint')}
+                    hint={scopeHint}
                     value={scope}
                     options={scopeOptions(data.scopes, null, t)}
                     error={messageFor(problems, 'menu.scope')}

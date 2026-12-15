@@ -8,6 +8,7 @@ use Ibexa\Contracts\Core\Repository\PermissionResolver;
 use Masilia\Contracts\IbexaAi\Os\Capability;
 use Masilia\Contracts\IbexaAi\Os\Risk;
 use Masilia\Contracts\IbexaMenus\Value\Item;
+use Masilia\Contracts\IbexaMenus\Value\LocalizedText;
 use Masilia\IbexaMenus\Api\ContentSummary;
 use Masilia\IbexaMenus\Api\TreeMapper;
 use Masilia\IbexaMenus\Capability\MenuAddItemsCapability;
@@ -17,13 +18,21 @@ use Masilia\IbexaMenus\Capability\MenuRemoveItemsCapability;
 use Masilia\IbexaMenus\Capability\MenuTreeCapability;
 use Masilia\IbexaMenus\Capability\MenuUpdateItemCapability;
 use Masilia\IbexaMenus\Edit\ItemArguments;
+use Masilia\IbexaMenus\Persistence\DoctrineMenuService;
+use Masilia\IbexaMenus\Persistence\Entity\LinkMenuItem;
+use Masilia\IbexaMenus\Persistence\Entity\Menu;
+use Masilia\IbexaMenus\Persistence\Entity\MenuItem;
 use Masilia\IbexaMenus\Security\MenuAccess;
 use Masilia\IbexaMenus\Tests\Support\FakeContentSummaries;
 use Masilia\IbexaMenus\Tests\Support\FixedContentReferences;
 use Masilia\IbexaMenus\Tests\Support\FixedLanguages;
+use Masilia\IbexaMenus\Tests\Support\InMemoryMenuRepository;
+use Masilia\IbexaMenus\Tests\Support\Installation;
 use Masilia\IbexaMenus\Tests\Support\MenusFixture;
 use Masilia\IbexaMenus\Tests\Support\Permissions;
+use Masilia\IbexaMenus\Tests\Support\RecordingInvalidator;
 use PHPUnit\Framework\TestCase;
+use ReflectionProperty;
 
 final class CapabilitiesTest extends TestCase
 {
@@ -56,10 +65,10 @@ final class CapabilitiesTest extends TestCase
         $all = [
             new MenuListCapability($service, $languages, $access, $mapper),
             new MenuTreeCapability($service, $languages, $access, $mapper, $summaries),
-            new MenuAddItemsCapability($service, $languages, $access, $references, new ItemArguments($mapper)),
-            new MenuUpdateItemCapability($service, $languages, $access, $references),
-            new MenuMoveItemCapability($service, $languages, $access, $references),
-            new MenuRemoveItemsCapability($service, $languages, $access, $references),
+            new MenuAddItemsCapability($service, $languages, $access, $references, Installation::scopes(), new ItemArguments($mapper)),
+            new MenuUpdateItemCapability($service, $languages, $access, $references, Installation::scopes()),
+            new MenuMoveItemCapability($service, $languages, $access, $references, Installation::scopes()),
+            new MenuRemoveItemsCapability($service, $languages, $access, $references, Installation::scopes()),
         ];
 
         return array_combine(array_map(static fn (Capability $c): string => $c->name(), $all), $all);
@@ -389,12 +398,31 @@ final class CapabilitiesTest extends TestCase
                 return $this->inner->saveTree($menuId, $items, 'stale-version', $header);
             }
         };
-        $remove = new MenuRemoveItemsCapability($conflicting, new FixedLanguages(), $this->everything(), new FixedContentReferences());
+        $remove = new MenuRemoveItemsCapability($conflicting, new FixedLanguages(), $this->everything(), new FixedContentReferences(), Installation::scopes());
 
         $result = $remove->execute(['menu_id' => $this->ids['menu'], 'item_ids' => [$this->ids['tool']]]);
 
         self::assertFalse($result->success);
         self::assertStringContainsString('menu.tree', $result->message);
         self::assertSame('Home,c184[c12],Tools[Docs]', $this->outline());
+    }
+
+    public function testAnEditedTextForEveryLanguageIsWrittenInTheLanguagesOfTheMenuScope(): void
+    {
+        // The oldest rows hold a plain text, read as a text for every language; the menu is for the French siteaccess only.
+        $repository = new InMemoryMenuRepository();
+        $service = new DoctrineMenuService($repository, new FixedLanguages(), new RecordingInvalidator($repository), Installation::scopes());
+        $menu = new Menu('Menu fr', 'main', null, null, 'site_fr');
+        $legacy = new LinkMenuItem($menu, null, 0);
+        $legacy->describe(LocalizedText::of(['eng-GB' => 'x']), LocalizedText::of(['eng-GB' => '/']), null, true);
+        (new ReflectionProperty(MenuItem::class, 'name'))->setValue($legacy, 'Accueil');
+        $repository->seed($menu, $legacy);
+
+        $update = new MenuUpdateItemCapability($service, new FixedLanguages(), $this->everything(), new FixedContentReferences(), Installation::scopes());
+        $result = $update->execute(['menu_id' => (int) $menu->id(), 'item_id' => (int) $legacy->id(), 'name' => ['fre-FR' => 'Bienvenue']]);
+
+        self::assertTrue($result->success, $result->message);
+        $item = $service->loadTree((int) $menu->id())->items[0];
+        self::assertSame(['fre-FR' => 'Bienvenue'], $item->name->toArray(), 'the text is kept for the language of the scope only, not for English');
     }
 }

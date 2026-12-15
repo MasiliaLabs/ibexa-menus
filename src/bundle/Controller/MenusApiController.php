@@ -26,6 +26,7 @@ use Masilia\IbexaMenus\History\MenuHistory;
 use Masilia\IbexaMenus\History\RevisionInfo;
 use Masilia\IbexaMenus\History\RevisionNotFound;
 use Masilia\IbexaMenus\Language\Languages;
+use Masilia\IbexaMenus\Language\MenuLanguages;
 use Masilia\IbexaMenus\Scope\ScopeChoice;
 use Masilia\IbexaMenus\Scope\Scopes;
 use Masilia\IbexaMenus\Security\MenuAccess;
@@ -104,10 +105,13 @@ final class MenusApiController extends Controller
                 'kind' => $choice->kind->value,
                 'site' => $choice->site,
                 'siteaccesses' => $choice->siteaccesses,
+                'languages' => $this->languageOptions($this->menuLanguages()->forScope($choice->id)),
                 'root' => $choice->root === null || !isset($roots[$choice->root]) ? null : ['id' => $roots[$choice->root]->id, 'name' => $roots[$choice->root]->name],
             ], $choices),
             'types' => $types,
             'languages' => $this->editorLanguages(),
+            // What each front siteaccess reads a text in (its own language, then its fallbacks): the editor says which items a siteaccess would not show.
+            'chains' => (object) array_combine($this->scopes->frontSiteaccesses(), array_map($this->scopes->languagesOf(...), $this->scopes->frontSiteaccesses())),
             'canManage' => $this->access->mayManage(),
         ]);
     }
@@ -315,8 +319,11 @@ final class MenusApiController extends Controller
     {
         $contents = $this->contents->find(TreeMapper::contentIds($tree->items));
 
-        $data = $this->mapper->tree($tree, $this->languages->codes(), $contents, $this->rootOf($tree->menu));
+        // The languages of the menu are those of its scope, and the ones in which one of its items already has a text.
+        $languages = $this->menuLanguages()->forEditor($tree->menu->scope, $tree->menu->rootLocationId, $tree->items);
+        $data = $this->mapper->tree($tree, $languages, $contents, $this->rootOf($tree->menu));
         $data['menu'] = $this->menuArray($tree->menu, $this->rootOf($tree->menu));
+        $data['languages'] = $this->languageOptions($languages);
 
         return $data;
     }
@@ -326,16 +333,30 @@ final class MenusApiController extends Controller
         return $menu->rootLocationId === null ? null : ($this->contents->locations([$menu->rootLocationId])[$menu->rootLocationId] ?? null);
     }
 
-    /** @return list<array{code: string, name: string}> */
+    /** @return list<array{code: string, name: string}> every language that the repository has enabled */
     private function editorLanguages(): array
     {
-        $enabled = $this->languages->codes();
+        return $this->languageOptions($this->languages->codes());
+    }
+
+    /**
+     * @param list<string> $codes
+     *
+     * @return list<array{code: string, name: string}>
+     */
+    private function languageOptions(array $codes): array
+    {
         $names = [];
         foreach ($this->languageService->loadLanguages() as $language) {
             $names[$language->languageCode] = $language->name;
         }
 
-        return array_map(static fn (string $code): array => ['code' => $code, 'name' => $names[$code] ?? $code], $enabled);
+        return array_map(static fn (string $code): array => ['code' => $code, 'name' => $names[$code] ?? $code], $codes);
+    }
+
+    private function menuLanguages(): MenuLanguages
+    {
+        return new MenuLanguages($this->languages, $this->scopes);
     }
 
     private function body(Request $request): mixed

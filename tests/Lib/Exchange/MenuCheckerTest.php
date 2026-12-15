@@ -50,6 +50,27 @@ final class MenuCheckerTest extends TestCase
         self::assertSame([], $this->codes());
     }
 
+    public function testALinkOrAGroupWithNoNameInTheLanguageOfASiteaccessIsReportedForInformation(): void
+    {
+        $this->db->insert('menu_manager_menu', ['id' => 5, 'name' => 'French', 'type' => 'main', 'root_location_id' => 62, 'scope' => 'site_fr']);
+        $this->db->insert('menu_manager_menu', ['id' => 6, 'name' => 'Site', 'type' => 'menu_footer', 'root_location_id' => 62, 'scope' => 'site_group']);
+        $this->item(['id' => 1, 'menu_id' => 5, 'type' => 'menuitem', 'url' => '{"fre-FR":"/"}', 'name' => '{"eng-GB":"Home"}']);
+        $this->item(['id' => 2, 'menu_id' => 5, 'type' => 'menuitem', 'url' => '{"fre-FR":"/"}', 'name' => '{"eng-GB":"Home","fre-FR":"Accueil"}']);
+        $this->item(['id' => 3, 'menu_id' => 5, 'type' => 'containermenuitem', 'url' => null, 'name' => '{"eng-GB":"Group"}']);
+        $this->item(['id' => 4, 'menu_id' => 5, 'type' => 'contentmenuitem', 'url' => 'content:184', 'content_id' => 184, 'name' => null]);
+        $this->item(['id' => 7, 'menu_id' => 6, 'type' => 'menuitem', 'url' => '{"eng-GB":"/"}', 'name' => '{"fre-FR":"Contact"}']);
+        $this->item(['id' => 8, 'menu_id' => 6, 'type' => 'menuitem', 'url' => '{"eng-GB":"/"}', 'name' => 'Plain']);
+
+        $findings = (new MenuChecker($this->db, Installation::scopes()))->check()['findings'];
+        $byItem = array_column(array_map(static fn (CheckFinding $f): array => [$f->itemId, $f], array_filter($findings, static fn (CheckFinding $f): bool => $f->code === CheckFinding::UNTRANSLATED)), 1, 0);
+
+        self::assertSame([1, 3, 7], array_keys($byItem), 'a link and a group with no French name; a French name of the site: its English and Arabic siteaccesses have none');
+        self::assertStringContainsString('site_fr', $byItem[1]->message);
+        self::assertStringContainsString('site, site_ar', $byItem[7]->message);
+        self::assertFalse($byItem[1]->blocking, 'it is said for information: the menu is not wrong, only partly shown');
+        self::assertFalse($byItem[1]->fixable);
+    }
+
     public function testAnEmptyOrWrongContentIdIsFoundAndFixedFromTheAddress(): void
     {
         $this->item(['id' => 1, 'url' => 'content:184', 'content_id' => null]);

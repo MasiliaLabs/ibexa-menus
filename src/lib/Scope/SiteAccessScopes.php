@@ -81,6 +81,18 @@ final class SiteAccessScopes implements Scopes
         return $this->membersOf($scope);
     }
 
+    public function languagesOf(?string $scope): array
+    {
+        $languages = [];
+        foreach ($this->siteaccessesOf($scope) as $siteaccess) {
+            foreach ($this->languagesOfSiteaccess($siteaccess) as $language) {
+                $languages[$language] = $language;
+            }
+        }
+
+        return array_values($languages);
+    }
+
     public function sitesOfRoot(int $root): array
     {
         $sites = [];
@@ -95,17 +107,17 @@ final class SiteAccessScopes implements Scopes
 
     public function choices(): array
     {
-        $choices = [new ScopeChoice(null, ScopeKind::All, null, $this->frontSiteaccesses())];
+        $choices = [new ScopeChoice(null, ScopeKind::All, null, $this->frontSiteaccesses(), languages: $this->languagesOf(null))];
         foreach ($this->groups() as $group) {
             $root = $this->rootOf($group);
             if ($root === null) {
                 continue;
             }
             $members = $this->membersOf($group);
-            $choices[] = new ScopeChoice($group, ScopeKind::Site, $root, $members);
+            $choices[] = new ScopeChoice($group, ScopeKind::Site, $root, $members, languages: $this->languagesOf($group));
             if (\count($members) > 1) {
                 foreach ($members as $member) {
-                    $choices[] = new ScopeChoice($member, ScopeKind::Siteaccess, $root, [$member], $group);
+                    $choices[] = new ScopeChoice($member, ScopeKind::Siteaccess, $root, [$member], $group, $this->languagesOf($member));
                 }
             }
         }
@@ -138,6 +150,14 @@ final class SiteAccessScopes implements Scopes
         }
 
         return $members;
+    }
+
+    /** @return list<string> the languages of a siteaccess, its own first */
+    private function languagesOfSiteaccess(string $siteaccess): array
+    {
+        $languages = $this->config->getParameter('languages', null, $siteaccess);
+
+        return \is_array($languages) ? array_values(array_filter(array_map(static fn (mixed $language): string => (string) $language, $languages), static fn (string $language): bool => $language !== '')) : [];
     }
 
     private function rootOfSiteaccess(string $siteaccess): ?int

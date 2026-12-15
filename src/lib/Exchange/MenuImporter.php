@@ -12,6 +12,7 @@ use Masilia\Contracts\IbexaMenus\Value\Menu;
 use Masilia\Contracts\IbexaMenus\Value\MenuDraft;
 use Masilia\Contracts\IbexaMenus\Value\Problem;
 use Masilia\IbexaMenus\Language\Languages;
+use Masilia\IbexaMenus\Language\MenuLanguages;
 use Masilia\IbexaMenus\Scope\Scopes;
 use Masilia\IbexaMenus\Tree\TreePlanner;
 use Throwable;
@@ -104,7 +105,7 @@ final readonly class MenuImporter
         $items = $this->documents->items($document, $tree);
 
         // The rules of the service, now: a dry run has to refuse what a real run refuses.
-        (new TreePlanner($this->languages->codes()))->plan($current, $items);
+        (new TreePlanner((new MenuLanguages($this->languages, $this->scopes))->forScope($header->scope, $header->rootLocationId)))->plan($current, $items);
 
         return new PlannedMenu(
             $header,

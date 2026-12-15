@@ -97,6 +97,8 @@ services:
         arguments:
             $factory: '@knp_menu.factory'
 
+    Masilia\IbexaMenus\Knp\LocationPath: ~
+
     # What a document (a migration, an import file) says of a menu: remote ids in, ids out.
     Masilia\IbexaMenus\Exchange\RepositoryContentReferences: ~
     Masilia\IbexaMenus\Exchange\ContentReferences:

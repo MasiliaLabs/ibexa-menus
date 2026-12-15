@@ -6,7 +6,9 @@ namespace Masilia\IbexaMenus\Exchange;
 
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
+use Masilia\Contracts\IbexaMenus\Value\ItemKind;
 use Masilia\Contracts\IbexaMenus\Value\LocalizedText;
+use Masilia\IbexaMenus\Scope\MenuReach;
 use Masilia\IbexaMenus\Scope\Scopes;
 use Masilia\IbexaMenus\Tree\UrlPolicy;
 
@@ -23,7 +25,9 @@ use Masilia\IbexaMenus\Tree\UrlPolicy;
  *  - a menu whose stored root is not the one of its scope (a siteaccess was moved to another root): `fix` writes the root of the scope;
  *  - a link whose address the policy of the editor refuses today (for instance `//host/path`, which a browser takes for another host): reported,
  *    the editor cannot save the menu until it is changed;
- *  - a name that is plain text and not a JSON object by language: reported for information, the next save of the menu writes it as JSON.
+ *  - a name that is plain text and not a JSON object by language: reported for information, the next save of the menu writes it as JSON;
+ *  - a link or a group with no name in the languages of a siteaccess that shows the menu: reported for information, it is not shown there (add the
+ *    text in the language of that siteaccess; a page is not concerned, it takes the name of the page).
  *
  * @internal
  */
@@ -98,6 +102,7 @@ final readonly class MenuChecker
         }
 
         $scopeRepairs = $this->checkScopes($findings);
+        $this->checkTranslations($rows, $findings);
 
         $fixed = 0;
         if ($fix) {
@@ -110,6 +115,34 @@ final readonly class MenuChecker
         }
 
         return ['findings' => $findings, 'fixed' => $fixed];
+    }
+
+    /**
+     * @param list<array{id: int|string, menu_id: int|string, type: string, url: ?string, content_id: int|string|null, name: ?string}> $rows
+     * @param list<CheckFinding>                                                                                                       $findings
+     */
+    private function checkTranslations(array $rows, array &$findings): void
+    {
+        /** @var list<array{id: int|string, scope: ?string, root_location_id: int|string|null}> $menus */
+        $menus = $this->connection->fetchAllAssociative('SELECT id, scope, root_location_id FROM menu_manager_menu');
+        $shown = [];
+        foreach ($menus as $menu) {
+            $shown[(int) $menu['id']] = [$menu['scope'], $menu['root_location_id'] === null ? null : (int) $menu['root_location_id']];
+        }
+
+        $reach = new MenuReach($this->scopes);
+        foreach ($rows as $row) {
+            $menuId = (int) $row['menu_id'];
+            if ($row['type'] === ItemKind::Content->value || !isset($shown[$menuId])) {
+                continue;
+            }
+            $without = $reach->withoutText(LocalizedText::fromStorage($row['name']), $shown[$menuId][0], $shown[$menuId][1]);
+            if ($without === []) {
+                continue;
+            }
+            $id = (int) $row['id'];
+            $findings[] = new CheckFinding(CheckFinding::UNTRANSLATED, $menuId, $id, sprintf('Item %d has no name in the language of %s: it is not shown there.', $id, implode(', ', $without)), false, false);
+        }
     }
 
     /**

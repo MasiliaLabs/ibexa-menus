@@ -152,7 +152,7 @@ final class KnpMenuFactoryTest extends TestCase
         $marks = $this->marks([1, 2, 105, 106]);
 
         self::assertSame(['current' => true, 'trail' => true], $marks['Team']);
-        self::assertSame(['current' => false, 'trail' => true], $marks['About'], 'the parent in the menu, and the page above in the content');
+        self::assertSame(['current' => false, 'trail' => true], $marks['About'], 'the parent in the menu');
         self::assertSame(['current' => false, 'trail' => false], $marks['Blog']);
         self::assertSame(['current' => false, 'trail' => false], $marks['Group']);
         self::assertSame(['current' => false, 'trail' => false], $marks['Docs']);
@@ -163,6 +163,35 @@ final class KnpMenuFactoryTest extends TestCase
         $marks = $this->marks([1, 2, 105, 999]);
 
         self::assertSame(['current' => false, 'trail' => true], $marks['About'], 'a page of the section that the menu does not list');
+        self::assertSame(['current' => false, 'trail' => false], $marks['Team']);
+    }
+
+    public function testTheTrailIsTheBranchOfTheMenuNotThePagesAboveOnTheSite(): void
+    {
+        // Home is the root page of the site, so it is above every page, but in the menu it is a leaf next to About.
+        $home = new ResolvedItem(9, ItemKind::Content, 'location-2', 'Home', 'https://x/', null, ['locationId' => 2]);
+        $root = (new KnpMenuFactory(new MenuFactory()))->create(new ResolvedMenu(7, 'Main menu', [$home, ...$this->site()]), [1, 2, 105, 106]);
+
+        self::assertNotTrue($root['item-9']->getExtra('inTrail'), 'a leaf that is not the page is never in the trail');
+        self::assertTrue($root['item-1']->getExtra('inTrail'));
+        self::assertTrue($root['item-1']['item-2']->isCurrent());
+    }
+
+    public function testAPageOutsideTheMenuIsNotHeldByAnItemWithoutChildren(): void
+    {
+        $home = new ResolvedItem(9, ItemKind::Content, 'location-2', 'Home', 'https://x/', null, ['locationId' => 2]);
+        $root = (new KnpMenuFactory(new MenuFactory()))->create(new ResolvedMenu(7, 'Main menu', [$home, ...$this->site()]), [1, 2, 999]);
+
+        foreach ($root->getChildren() as $item) {
+            self::assertNotTrue($item->getExtra('inTrail'), $item->getLabel());
+        }
+    }
+
+    public function testAPageOutsideTheMenuUsesTheNearestPageAboveThatIsInIt(): void
+    {
+        $marks = $this->marks([1, 2, 105, 106, 999]);
+
+        self::assertSame(['current' => false, 'trail' => true], $marks['About'], 'Team is a leaf: the nearest item with children holds the page');
         self::assertSame(['current' => false, 'trail' => false], $marks['Team']);
     }
 
@@ -185,5 +214,79 @@ final class KnpMenuFactoryTest extends TestCase
         $current = array_values(array_filter($root->getChildren(), static fn (ItemInterface $item): bool => $item->isCurrent() === true));
         self::assertCount(1, $current);
         self::assertSame('First', $current[0]->getLabel());
+    }
+
+    /**
+     * Home (a link, "/"), About (a page, location 105, with Team below), a link to "/docs", a group with a link to "/docs/api/" below it, and a
+     * link to another site that also ends in "/docs".
+     *
+     * @return list<ResolvedItem>
+     */
+    private function links(): array
+    {
+        $link = static fn (int $id, string $label, string $uri, array $children = []): ResolvedItem => new ResolvedItem($id, ItemKind::Link, $label, $label, $uri, null, ['kind' => ItemKind::Link->value], $children);
+
+        return [
+            $link(1, 'Home', '/'),
+            new ResolvedItem(2, ItemKind::Content, 'location-105', 'About', 'https://x/about', null, ['kind' => ItemKind::Content->value, 'locationId' => 105]),
+            $link(3, 'Docs', '/docs'),
+            new ResolvedItem(4, ItemKind::Container, 'Group', 'Group', null, null, ['kind' => ItemKind::Container->value], [$link(5, 'Api', '/docs/api/')]),
+            $link(6, 'Elsewhere', 'https://other.test/docs/'),
+        ];
+    }
+
+    /**
+     * @param list<int> $path
+     *
+     * @return array<string, string> "current", "trail" or "" by the label of the item
+     */
+    private function linkMarks(array $path, ?string $uri): array
+    {
+        $root = (new KnpMenuFactory(new MenuFactory()))->create(new ResolvedMenu(7, 'Main', $this->links()), $path, $uri);
+        $marks = [];
+        $walk = static function (ItemInterface $item) use (&$walk, &$marks): void {
+            foreach ($item->getChildren() as $child) {
+                $marks[$child->getLabel()] = $child->isCurrent() === true ? 'current' : ($child->getExtra('inTrail') === true ? 'trail' : '');
+                $walk($child);
+            }
+        };
+        $walk($root);
+
+        return $marks;
+    }
+
+    public function testALinkThatIsTheAddressOfThePageIsCurrent(): void
+    {
+        self::assertSame(['Home' => 'current', 'About' => '', 'Docs' => '', 'Group' => '', 'Api' => '', 'Elsewhere' => ''], $this->linkMarks([], '/'));
+        self::assertSame('current', $this->linkMarks([], '/docs')['Docs']);
+    }
+
+    public function testTwoWaysOfWritingOneAddressAreOneAddress(): void
+    {
+        self::assertSame('current', $this->linkMarks([], '/docs/')['Docs'], 'a closing slash is not another page');
+        self::assertSame('current', $this->linkMarks([], '/docs?page=2#top')['Docs'], 'neither is a query or a fragment');
+        self::assertSame('current', $this->linkMarks([], '/docs/api')['Api'], 'the link says "/docs/api/"');
+        self::assertSame('trail', $this->linkMarks([], '/docs/api')['Group'], 'the group of the link is on the way to it');
+        self::assertSame('', $this->linkMarks([], '/docs/api')['Docs'], 'a link to a parent path is not the page');
+    }
+
+    public function testAnAddressOfAnotherSiteIsNeverThePage(): void
+    {
+        self::assertSame('', $this->linkMarks([], '/docs/')['Elsewhere'], 'the path is the same, the site is not');
+        self::assertSame([], array_filter($this->linkMarks([], 'https://other.test/docs/'), static fn (string $mark): bool => $mark !== ''), 'a page address that is not a local path is given by nobody: no item is marked');
+    }
+
+    public function testThePageItemWinsOverALinkToTheSamePage(): void
+    {
+        $marks = $this->linkMarks([1, 105], '/');
+
+        self::assertSame('current', $marks['About'], 'the page that is shown is the item of the page, by its location');
+        self::assertSame('', $marks['Home'], 'the link to "/" is not the current item as well: there is one');
+    }
+
+    public function testALinkIsStillFoundWhenThePageCannotBeLocated(): void
+    {
+        self::assertSame('current', $this->linkMarks([], '/docs')['Docs'], 'no location path (the page could not be read): the address is enough');
+        self::assertSame('current', $this->linkMarks([1, 999], '/docs')['Docs'], 'a page that no item has: the address is tried');
     }
 }

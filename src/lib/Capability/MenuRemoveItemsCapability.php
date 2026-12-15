@@ -60,7 +60,7 @@ final class MenuRemoveItemsCapability extends AbstractMenuWriteCapability
         return ['The pages that the items pointed at are not touched.'];
     }
 
-    protected function edit(array $tree, array $arguments): array
+    protected function edit(array $tree, array $arguments, array $languages): array
     {
         $ids = $this->ids($arguments);
         foreach ($ids as $id) {
