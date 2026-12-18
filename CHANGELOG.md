@@ -4,6 +4,11 @@ All notable changes to `masilia/ibexa-menus` are documented here. The format fol
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-18
+
+### Changed
+- The menu list looks like the admin's own lists: creating a menu is a button of the context menu (top right of the page), and deleting the selected menus is a quiet button with a trash icon in the table header, disabled until a menu is ticked.
+
 ## [0.2.1] - 2026-12-15
 
 ### Added
@@ -59,7 +64,8 @@ All notable changes to `masilia/ibexa-menus` are documented here. The format fol
 ### Fixed
 - Compared with the Novactive bundle: a name or an address is no longer lost on a save (a value of `0` or an empty text was filtered out), the names per language no longer collapse after a move, two items that point at the same page are both kept, the menu cache is used and invalidated by what changes, a menu built for an editor is no longer served to visitors, a rename or move of a page changes the menu at once, and the bulk delete and the field type checkboxes work on Ibexa 5.
 
-[Unreleased]: https://github.com/MasiliaLabs/ibexa-menus/compare/0.2.1...HEAD
+[Unreleased]: https://github.com/MasiliaLabs/ibexa-menus/compare/0.2.2...HEAD
+[0.2.2]: https://github.com/MasiliaLabs/ibexa-menus/compare/0.2.1...0.2.2
 [0.2.1]: https://github.com/MasiliaLabs/ibexa-menus/compare/0.2.0...0.2.1
 [0.2.0]: https://github.com/MasiliaLabs/ibexa-menus/compare/0.1.1...0.2.0
 [0.1.1]: https://github.com/MasiliaLabs/ibexa-menus/compare/0.1.0...0.1.1

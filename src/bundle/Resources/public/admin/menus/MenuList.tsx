@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 
-import { ConfirmDialog, DataTable, FilterCard, FilterSelect, FormError, IconButton, Muted, SearchInput, TableHeader } from '@masilia-admin-kit';
+import { ConfirmDialog, ContextButton, ContextSlot, DataTable, FilterCard, FilterSelect, FormError, IconButton, Muted, SearchInput, TableHeader } from '@masilia-admin-kit';
 import type { Column } from '@masilia-admin-kit';
 import { notify } from '@masilia-admin-kit/lib';
 import { Button } from '@masilia-admin-kit/ids';
@@ -107,6 +107,12 @@ export function MenuList({ api, data, editUrl, onChanged }: MenuListProps): Reac
 
     return (
         <section className="masilia-menus-list">
+            {/* Creating is an action of the page, in the context menu of the admin (the page template draws its item), as in the admin's own lists */}
+            {data.canManage ? (
+                <ContextSlot name="create">
+                    <ContextButton variant="primary" icon="create" onClick={() => setCreating(true)}>{t('list.new')}</ContextButton>
+                </ContextSlot>
+            ) : null}
             <FilterCard search={<SearchInput value={query} onChange={setQuery} placeholder={t('list.search')} clearLabel={t('list.search.clear')} />}>
                 <FilterSelect
                     label={t('list.filter.type')}
@@ -121,10 +127,14 @@ export function MenuList({ api, data, editUrl, onChanged }: MenuListProps): Reac
                 headline={t('list.title')}
                 count={shown.length}
                 actions={data.canManage ? (
-                    <>
-                        <Button type="secondary" icon="trash" disabled={selected.size === 0} onClick={() => ask(data.menus.filter((menu) => menu.canManage && selected.has(String(menu.id))))}>{t('action.delete_selected')}</Button>
-                        <Button type="primary" onClick={() => setCreating(true)}>{t('list.new')}</Button>
-                    </>
+                    <ContextButton
+                        variant="ghost"
+                        icon="trash"
+                        disabled={selected.size === 0}
+                        onClick={() => ask(data.menus.filter((menu) => menu.canManage && selected.has(String(menu.id))))}
+                    >
+                        {t('action.delete_selected')}
+                    </ContextButton>
                 ) : undefined}
             />
             <DataTable

@@ -11,6 +11,8 @@
 {% set kit_entry = 'masilia-menus-react' %}
 {% set kit_body_class = 'masilia-menus-view' %}
 {% set kit_container = true %}
+{# The list has its action (create) in the context menu of the admin; the editor draws its own. #}
+{% set kit_actions = menu is null ? ['create'] : [] %}
 {% set kit_root = {
     id: 'masilia-menus-root',
     data: {
